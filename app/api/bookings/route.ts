@@ -46,6 +46,11 @@ export async function GET(request: NextRequest) {
     return bookingJson({ success: false, error: "Your booking reference and email are required." }, { status: 400 });
   }
 
+  // Reference + email is the only credential for a booking lookup, so cap guesses per IP.
+  const lookupAddress = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const lookupLimit = await rateLimitShared(`booking-lookup:${lookupAddress}`, 20, 15 * 60 * 1000);
+  if (!lookupLimit.allowed) return bookingJson({ success: false, error: "Too many lookups. Please try again shortly." }, { status: 429, headers: { "Retry-After": String(lookupLimit.retryAfterSeconds) } });
+
   const database = createAdminClient();
   if (database) {
     const { data } = await database.from("bookings").select("id, reference, customer_name, customer_email, phone, tour_name, date, guests, hotel, notes, amount, currency, status, created_at").eq("reference", reference).eq("customer_email", email.toLowerCase()).maybeSingle();
