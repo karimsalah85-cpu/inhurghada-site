@@ -43,6 +43,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ to
     const clientAddress = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const limit = await rateLimitShared(`ticket-pin:${clientAddress}`, 8, 15 * 60 * 1000);
     if (!limit.allowed) return redirect("locked");
+    // PINs are looked up across all guides, so also cap total attempts site-wide to stop
+    // a guess-from-many-IPs sweep of the 6-digit space. Guides need a PIN only once per phone.
+    const globalLimit = await rateLimitShared("ticket-pin:all", 60, 15 * 60 * 1000);
+    if (!globalLimit.allowed) return redirect("locked");
     const match = await findGuideByPin(database, pin);
     if (!match) return redirect("badpin");
     actor = match.guide.name;

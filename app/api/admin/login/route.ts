@@ -39,6 +39,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
   }
 
+  // Per-account cap as well, so password guessing spread across many IPs is still throttled.
+  const accountAttempt = await rateLimitShared(`admin-login-account:${email.toLowerCase()}`, 10, 15 * 60 * 1000);
+  if (!accountAttempt.allowed) {
+    return NextResponse.json(
+      { error: "Too many sign-in attempts. Please try again later." },
+      { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(accountAttempt.retryAfterSeconds) } },
+    );
+  }
+
   try {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
