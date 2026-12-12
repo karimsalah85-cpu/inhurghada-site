@@ -1,3 +1,6 @@
+import {after} from "next/server";
+import {marketplaceEnabled} from "@/lib/marketplace";
+import {deliverMarketplaceNotifications} from "@/lib/marketplace-notifications";
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -179,6 +182,7 @@ export async function POST(request: NextRequest) {
       return bookingJson({ success: false, error: conflictMessage || capacityMessage || "We could not save your booking. Please try again or contact us on WhatsApp." }, { status: conflictMessage ? 409 : capacityMessage ? 409 : 503 });
     }
     const persisted = reservation as { booking?: { id?: string; reference?: string; amount?: number | string; promo_code?: string; discount_amount?: number | string; trip_id?: string; referral_code?: string; referral_discount_percent?: number | string; referral_discount_amount?: number | string; referral_reward_units_redeemed?: number; referral_status?: string }; replayed?: boolean } | null;
+    if(await marketplaceEnabled(supabase))after(()=>deliverMarketplaceNotifications().catch(()=>console.error("Supplier delivery deferred")));
     const bookingId = persisted?.booking?.id;
     const reference = persisted?.booking?.reference;
     if (!bookingId || !reference) return bookingJson({ success: false, error: "We could not confirm the saved booking." }, { status: 503 });

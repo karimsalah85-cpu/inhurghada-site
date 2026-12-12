@@ -1,4 +1,5 @@
 import "server-only";
+import {marketplaceEnabled} from "@/lib/marketplace";
 import { adminCanEditPrice, applyAdminPriceTables, mergeTourPricing, normalizeTourPricing } from "@/lib/tour-pricing";
 
 import { cache } from "react";
@@ -19,7 +20,13 @@ async function contentRows(contentType: "tour" | "blog") {
     console.error(`Could not load live ${contentType} content`, error.message);
     return [];
   }
-  return (data || []) as ContentRow[];
+  const rows=(data || []) as ContentRow[];
+  if(contentType!=="tour")return rows;
+  const {data:mapped,error:mappingError}=await client.from("supplier_listing_resources").select("tour_slug,active");
+  if(mappingError)return rows;
+  const enabled=await marketplaceEnabled(client);
+  const inactive=new Set((mapped||[]).filter(m=>!enabled||!m.active).map(m=>m.tour_slug));
+  return rows.filter(row=>!inactive.has(row.slug));
 }
 
 function objectBody(row: ContentRow) {
@@ -122,10 +129,12 @@ export const getLiveTours = cache(async function getLiveTours(locale: Locale = "
   if (!rows.length) return applyTourCollectionMediaSafety(await applyTourMedia(listedTours, locale), locale);
   const publicRows = rows.filter((row) => !locallyUnlistedSlugs.has(row.slug));
   const managedSlugs = new Set(publicRows.map((row) => row.slug));
+  const client=createAdminClient();
+  const translations=client&&locale!=="en"?await client.from("content_items").select("slug,locale,title,excerpt,body").eq("content_type","tour").eq("status","published").eq("locale",locale):null;
   const overrides = new Map(publicRows.filter((row) => row.status === "published" && row.listing_status !== "unlisted").map((row) => {
     const fallback = tours.find((tour) => tour.slug === row.slug);
     const body = mergeTourPricing(fallback, objectBody(row));
-    return [row.slug, normalizeTourPricing(applyAdminPriceTables({ ...fallback, ...body, slug: row.slug, tripId: row.trip_id || undefined, listingStatus: row.listing_status || "active", title: row.title, description: row.excerpt || String(body.description || fallback?.description || ""), image: row.featured_image || String(body.image || fallback?.image || "/images/placeholders/island-trip.svg"), seoTitle: row.seo_title || String(body.seoTitle || ""), metaDescription: row.seo_description || String(body.metaDescription || ""), price: String(body.price || fallback?.price || "0"), rating: String(body.rating || fallback?.rating || "5.0"), location: String(body.location || fallback?.location || "Hurghada, Egypt"), duration: String(body.duration || fallback?.duration || ""), ...codeControlledTourFields(fallback) } as Tour, objectBody(row)))];
+    return [row.slug, normalizeTourPricing(applyAdminPriceTables({ ...fallback, ...body, slug: row.slug, tripId: row.trip_id || undefined, marketplaceTranslations: Object.fromEntries((translations?.data||[]).filter(t=>t.slug===row.slug).map(t=>[t.locale,{...(t.body as Record<string,unknown>),title:t.title,description:t.excerpt}])), listingStatus: row.listing_status || "active", title: row.title, description: row.excerpt || String(body.description || fallback?.description || ""), image: row.featured_image || String(body.image || fallback?.image || "/images/placeholders/island-trip.svg"), seoTitle: row.seo_title || String(body.seoTitle || ""), metaDescription: row.seo_description || String(body.metaDescription || ""), price: String(body.price || fallback?.price || "0"), rating: String(body.rating || fallback?.rating || "5.0"), location: String(body.location || fallback?.location || "Hurghada, Egypt"), duration: String(body.duration || fallback?.duration || ""), ...codeControlledTourFields(fallback) } as Tour, objectBody(row)))];
   }));
   return applyTourCollectionMediaSafety(await applyTourMedia([...listedTours.filter((tour) => !managedSlugs.has(tour.slug)), ...overrides.values()], locale), locale);
 });

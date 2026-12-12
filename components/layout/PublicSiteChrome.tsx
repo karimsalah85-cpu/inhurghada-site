@@ -9,7 +9,7 @@ import SavedTripsPanel from "@/components/favourites/SavedTripsPanel";
 
 export default function PublicSiteChrome() {
   const pathname = usePathname();
-  if (pathname.startsWith("/admin")) return null;
+  if (pathname.startsWith("/admin") || pathname === "/supplier" || pathname.startsWith("/supplier/")) return null;
 
   return <>
     <SiteAnnouncement />

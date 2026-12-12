@@ -30,7 +30,7 @@ export const adminNav: AdminNavGroup[] = [
     { label: "Reviews", icon: Star, pages: [{ href: "/admin/reviews", label: "Reviews", permissions: ["content"] }] },
   ] },
   { label: "Partners & team", sections: [
-    { label: "Partners & sales people", icon: Truck, pages: [{ href: "/admin/suppliers", label: "Partners & sales people", permissions: ["suppliers", "finance", "operations"] }], keywords: "suppliers boats drivers hotels commission contracts prices" },
+    { label: "Partners & sales people", icon: Truck, pages: [{ href: "/admin/marketplace", label: "Supplier marketplace", permissions: ["marketplace_approve","marketplace_publish","marketplace_pricing","marketplace_ops"] }, { href: "/admin/suppliers", label: "Partners & sales people", permissions: ["suppliers", "finance", "operations"] }], keywords: "suppliers boats drivers hotels commission contracts prices" },
     { label: "Guides & staff", icon: UserRoundCog, pages: [{ href: "/admin/staff", label: "Guides & staff", permissions: ["operations"] }], keywords: "guides drivers crew check-in pin assignments" },
   ] },
   { label: "Money", sections: [

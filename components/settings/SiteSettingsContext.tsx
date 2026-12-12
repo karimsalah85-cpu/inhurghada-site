@@ -104,7 +104,7 @@ export function SiteSettingsProvider({ children, initialLanguage }: { children: 
   }, []);
 
   useEffect(() => {
-    const preferredLanguage = localeFromPathname(pathname);
+    const preferredLanguage = pathname.startsWith("/supplier") && new URLSearchParams(window.location.search).get("lang")==="ar" ? "ar" : localeFromPathname(pathname);
     const update = window.setTimeout(() => setLanguage(preferredLanguage), 0);
     return () => window.clearTimeout(update);
   }, [pathname]);
@@ -129,6 +129,7 @@ export function SiteSettingsProvider({ children, initialLanguage }: { children: 
   }, [currency]);
 
   useEffect(() => {
+    if(window.location.pathname.startsWith("/supplier"))return;
     const controller = new AbortController();
     fetch("/api/exchange-rates", { signal: controller.signal })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error("Rate request failed")))

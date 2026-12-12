@@ -1610,6 +1610,8 @@ function dropInheritedEnglishSeo(source: Tour, localized: Tour, locale: Locale):
 }
 
 export function localizeTour(tour: Tour, locale: Locale): Tour {
+  const published= tour.marketplaceTranslations?.[locale];
+  if(published) return preserveTourPrices(tour,{...tour,...published});
   return dropInheritedEnglishSeo(tour, localizeTourContent(tour, locale), locale);
 }
 

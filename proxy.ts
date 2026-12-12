@@ -1,3 +1,4 @@
+import { opaqueToken, validToken, csrfCookie } from "@/lib/marketplace-security";
 import { loadSupplierShare } from "@/lib/supplier-data/legacy";
 import { supplierShareCookie } from "@/lib/supplier-request-token";
 import { marketplaceEnabled } from "@/lib/marketplace";
@@ -25,13 +26,18 @@ function isCountableNavigation(request: NextRequest, pathname: string) {
 export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const pathname = request.nextUrl.pathname;
   // Stop before redirects, hit counting, analytics or supplier code can run.
-  if(pathname==="/supplier" || pathname.startsWith("/supplier/") || pathname.startsWith("/api/supplier-requests/")) {
+  if(pathname==="/supplier" || pathname.startsWith("/supplier/") || pathname.startsWith("/api/supplier-requests/") || pathname.startsWith("/api/supplier/")) {
     if(!(await marketplaceEnabled())) return notFoundResponse();
+    if(process.env.VERCEL_ENV==="preview" && pathname.startsWith("/api/supplier/") && !["GET","HEAD","OPTIONS"].includes(request.method)) return NextResponse.json({error:"Supplier changes are disabled in previews without an isolated database."},{status:503,headers:{"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex"}});
     if(pathname==="/supplier/request") {
       const token=request.cookies.get(supplierShareCookie)?.value;
       if(!token || !(await loadSupplierShare(token))) return notFoundResponse();
     }
+    const csrf=request.cookies.get(csrfCookie)?.value;
+    const newCsrf=validToken(csrf)?null:opaqueToken();
+    if(newCsrf) request.cookies.set(csrfCookie,newCsrf);
     const response=await updateSession(request);
+    if(newCsrf) response.cookies.set(csrfCookie,newCsrf,{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:86400});
     response.headers.set("Referrer-Policy","no-referrer");
     response.headers.set("X-Robots-Tag","noindex");
     response.headers.set("Cache-Control","private, no-store");

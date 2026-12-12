@@ -8,6 +8,8 @@ export async function marketplaceEnabled(client?: SupabaseClient): Promise<boole
     const database = client ?? createAdminClient();
     if (!database) return false;
     const { data, error } = await database.from("site_settings").select("value").eq("key","marketplace_enabled").maybeSingle();
-    return !error && data?.value === true;
+    if(error || data?.value!==true) return false;
+    const ready=await database.rpc("marketplace_runtime_ready");
+    return !ready.error && ready.data===true;
   } catch { return false; }
 }

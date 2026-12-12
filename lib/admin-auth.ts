@@ -32,15 +32,15 @@ export async function isAdminOwner(supabase: SupabaseClient, user: AuthUser | nu
   return (await getActiveAdminProfile(supabase, user))?.role === "owner";
 }
 
-export type AdminPermission = "bookings" | "content" | "operations" | "finance" | "suppliers" | "reports" | "settings" | "staff";
+export type AdminPermission = "marketplace_approve" | "marketplace_publish" | "marketplace_pricing" | "marketplace_ops" | "bookings" | "content" | "operations" | "finance" | "suppliers" | "reports" | "settings" | "staff";
 export const rolePermissions: Record<AdminRole, AdminPermission[]> = {
-  owner: ["bookings","content","operations","finance","suppliers","reports","settings","staff"],
-  manager: ["bookings","content","operations","suppliers","reports","settings"],
+  owner: ["marketplace_approve","marketplace_publish","marketplace_pricing","marketplace_ops","bookings","content","operations","finance","suppliers","reports","settings","staff"],
+  manager: ["marketplace_approve","marketplace_publish","marketplace_ops","bookings","content","operations","suppliers","reports","settings"],
   sales: ["bookings","reports"],
-  operations: ["bookings","operations","suppliers"],
+  operations: ["marketplace_ops","bookings","operations","suppliers"],
   operator: ["bookings","operations"],
   content_editor: ["content"],
-  finance: ["finance","suppliers","reports"],
+  finance: ["marketplace_pricing","finance","suppliers","reports"],
 };
 /** Display names: the "finance" role is the accountant. */
 export const adminRoleLabels: Record<AdminRole, string> = {

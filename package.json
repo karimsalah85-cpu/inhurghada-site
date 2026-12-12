@@ -12,7 +12,8 @@
     "test:smoke": "node scripts/smoke-test.mjs",
     "backup": "bash scripts/backup-supabase.sh",
     "icons": "node scripts/generate-icons.mjs",
-    "test:pricing-db": "node scripts/verify-booking-pricing.mjs"
+    "test:pricing-db": "node scripts/verify-booking-pricing.mjs",
+    "test:marketplace:e2e": "vitest run --config vitest.marketplace.config.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.3",

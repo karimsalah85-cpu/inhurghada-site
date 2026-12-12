@@ -7,6 +7,7 @@ export type PricingLine = {
   total: number;
 };
 export type PricingTrip = {
+  slug?: string;
   name: string;
   date?: string;
   time?: string;

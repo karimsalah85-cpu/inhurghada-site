@@ -10,6 +10,8 @@ export async function GET(request: NextRequest) {
   if (!/^[a-z0-9-]{1,100}$/.test(tourSlug) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return NextResponse.json({ error: "Invalid availability request." }, { status: 400 });
   const supabase = createAdminClient();
   if (!supabase) return NextResponse.json({ managed: false });
+  const {data:shared,error:sharedError}=await supabase.rpc("marketplace_public_availability",{p_slug:tourSlug,p_date:date,p_time:request.nextUrl.searchParams.get("time")||"00:00"});
+  if(!sharedError&&shared){const remaining=shared.remaining;return NextResponse.json({managed:true,soldOut:!shared.sellable||remaining===0,slots:[{start_time:null,capacity:remaining,reserved:0,blocked:!shared.sellable,remaining,soldOut:!shared.sellable||remaining===0,status:availabilityStatus(true,remaining,!shared.sellable)}]},{headers:{"Cache-Control":"no-store"}});}
   const { data, error } = await supabase.from("tour_availability").select("start_time,capacity,reserved,blocked,price_override,currency").eq("tour_slug", tourSlug).eq("service_date", date).order("start_time");
   if (error) return NextResponse.json({ error: "Availability is temporarily unavailable." }, { status: 503 });
   const slots = (data || []).map((slot) => {
