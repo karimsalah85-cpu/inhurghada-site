@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Copy, Mail, MessageCircle, RefreshCw, Send, Wallet, XCircle } from "lucide-react";
 import { paymentLabels, paymentMethods, statusLabels, type PaymentStatus, type RequestStatus } from "@/lib/supplier-dispatch";
@@ -13,7 +14,7 @@ type SupplierRequest = {
   supplier: { id: string; name: string; type: string | null; whatsapp: string | null; email: string | null } | null;
   link: string | null; manual_whatsapp_url: string | null; events: RequestEvent[];
 };
-type Payload = { requests: SupplierRequest[]; suppliers: SupplierOption[]; linked_supplier_ids: string[]; can_edit: boolean; can_record_payment: boolean };
+type Payload = { portal_managed?:boolean;can_manage_portal?:boolean;requests: SupplierRequest[]; suppliers: SupplierOption[]; linked_supplier_ids: string[]; can_edit: boolean; can_record_payment: boolean };
 type Delivery = { channel: "whatsapp" | "email"; success: boolean; reason?: string };
 
 const statusTone: Record<RequestStatus, string> = {
@@ -108,6 +109,8 @@ export default function SupplierDispatch({ bookingId, bookingCurrency, bookingCa
     run(() => call(`/api/admin/supplier-requests/${request.id}`, { method: "PATCH", body: JSON.stringify(body) }), success);
   const channelsFor = (request: SupplierRequest) => [...(request.supplier?.whatsapp ? ["whatsapp"] : []), ...(request.supplier?.email ? ["email"] : [])];
 
+  if(error==="Not found")return null;
+  if(data?.portal_managed)return <section className="rounded-2xl border border-violet-200 bg-violet-50 p-5"><h3 className="font-bold">Supplier confirmations</h3><p>Marketplace trips create provider requests automatically. Other bookings continue through operations confirmation.</p>{data.can_manage_portal&&<Link className="inline-flex min-h-11 items-center underline" href="/admin/marketplace">Open supplier operations</Link>}</section>;
   if (error && !data) return <section className="rounded-2xl border-2 border-violet-200 bg-violet-50 p-5 text-sm"><b className="text-xs uppercase tracking-wider text-violet-900">Suppliers · confirmations</b><p className="mt-2 text-rose-700" role="alert">{error}</p></section>;
   if (!data) return <section className="rounded-2xl border-2 border-violet-200 bg-violet-50 p-5 text-sm" role="status">Loading supplier requests…</section>;
 

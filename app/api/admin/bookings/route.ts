@@ -1,3 +1,5 @@
+import {marketplaceEnabled} from "@/lib/marketplace";
+import {getLiveTours} from "@/lib/live-content";
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { hasLivePermission } from "@/lib/admin-permission";
@@ -24,11 +26,18 @@ export async function POST(request: NextRequest) {
   if (!customerName || !phone || !tourName || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(amount) || amount < 0) {
     return json({ error: "Name, phone, service, date, guests, and a valid non-negative amount are required." }, 400);
   }
+  let tourSlug=clean(body?.tour_slug,120)||null;
+  if(type==='tour' && await marketplaceEnabled()){
+    const catalog=await getLiveTours();
+    const trip=catalog.find(t=>t.slug===tourSlug);
+    if(!trip)return json({error:"Choose a valid trip for capacity checks."},400);
+    tourSlug=trip.slug;
+  }
   const reference = `DRS-M-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
   const insert = {
     reference, type, customer_name: customerName,
     customer_email: clean(body?.customer_email, 180).toLowerCase() || null,
-    phone, tour_name: tourName, date, guests,
+    phone, tour_name: tourName, tour_slug:tourSlug, date, guests,
     hotel: clean(body?.hotel, 180) || null,
     notes: clean(body?.notes, 2000) || null,
     amount, currency: ["USD", "EUR", "GBP", "EGP", "SAR"].includes(clean(body?.currency, 3).toUpperCase()) ? clean(body?.currency, 3).toUpperCase() : "USD",

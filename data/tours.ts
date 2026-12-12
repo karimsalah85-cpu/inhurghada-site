@@ -8,6 +8,7 @@ import { applyTourMediaSafety } from "@/lib/tour-media-safety";
 import type { DestinationSlug } from "@/lib/destinations";
 
 export type Tour = {
+  marketplaceTranslations?: Record<string,Partial<Tour>>;
   slug: string;
   /** Admin-assigned reference shared by every language of this trip. */
   tripId?: string;

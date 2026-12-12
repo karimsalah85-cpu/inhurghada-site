@@ -14,7 +14,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const { data: { user } } = await supabase.auth.getUser();
   const profile = await getActiveAdminProfile(supabase, user);
   if (!profile) return children;
-  const allPermissions = ["bookings", "content", "operations", "finance", "suppliers", "reports", "settings", "staff"] satisfies AdminPermission[];
+  const allPermissions = ["marketplace_approve","marketplace_publish","marketplace_pricing","marketplace_ops","bookings", "content", "operations", "finance", "suppliers", "reports", "settings", "staff"] satisfies AdminPermission[];
   const permissionChecks = await Promise.all(allPermissions.map((permission) => hasLivePermission(supabase, user, permission)));
   const permissions = allPermissions.filter((_, index) => permissionChecks[index]);
   const role = profile.role;

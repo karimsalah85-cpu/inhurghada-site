@@ -145,7 +145,7 @@ function calculateTourItem(input: Pick<PricingInput, "tourName" | "tourSlug" | "
   if (transferQuote) lines.push(pricingLine("vehicle", transferQuote.cars, transferQuote.unitPrice, `${input.transferArea} ${transferTrip === "one_way" ? "→" : "↔"} Hurghada · ${transferTripLabel(transferTrip).toLowerCase()} sedan (up to ${SEDAN_PASSENGERS} passengers per car)`));
   const pricingSnapshot: BookingPricingSnapshot = {
     version: 1, currency: tour.currency || "USD", subtotal: amount, pending: false,
-    trips: [{ name: tour.title, guests, participants: { adults: input.adults, youth: input.youth, infants: input.infants }, lines }],
+    trips: [{ slug: tour.slug, name: tour.title, guests, participants: { adults: input.adults, youth: input.youth, infants: input.infants }, lines }],
   };
   return { data: { amount, guests, guestSummary, tourName: tour.title, currency: tour.currency || "USD", pricingSnapshot, transferNote: tourTransferNote({ ...input, transferTrip }, guests, tour.currency || "USD") } };
 }

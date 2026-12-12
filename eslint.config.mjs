@@ -5,6 +5,7 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {files:["app/supplier/**/*.{ts,tsx}"],rules:{"no-restricted-imports":["error",{patterns:[{regex:"^(@/(?!lib/supplier-data/)|\\.\\.?/)",message:"Supplier pages may only import the user-session boundary in lib/supplier-data."}]}]}},
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

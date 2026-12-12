@@ -10,6 +10,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    exclude: ["**/node_modules/**", "**/.git/**", "tests/e2e/**"],
     // Vercel build machines are slower than dev laptops, and the in-memory Postgres
     // (PGlite) finance suites share the CPU with the rest of the run; 5s was too tight.
     testTimeout: 30_000,
