@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "node scripts/vendor-ocr-assets.mjs && next dev",
     "prebuild": "npm test && npm run lint",
-    "build": "node scripts/vendor-ocr-assets.mjs && next build --webpack",
+    "build": "node scripts/vendor-ocr-assets.mjs && next build --webpack && node scripts/configure-marketplace-worker.mjs",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
