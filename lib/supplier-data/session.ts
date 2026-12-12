@@ -1,5 +1,6 @@
 import 'server-only';
 import {z} from 'zod';
+import {supportClient} from './support';
 import {createClient} from '@/utils/supabase/server';
 import {readSupplierBookingView,supplierBookingViewSchema,type SupplierBookingView} from '@/lib/supplier-booking-view';
 export type SupplierAccount={supplier_id:string;business_name:string|null;state:string;role:'owner'|'staff'|'guide';language:'en'|'ar'};
@@ -13,10 +14,14 @@ const portalSchema=z.object({id:z.string().uuid(),state:z.enum(['pending','accep
 export async function supplierSession(){
  const client=await createClient();const {data:{user},error}=await client.auth.getUser();
  if(error||!user)return null;
- const {data,error:failure}=await client.rpc('supplier_my_accounts');
- const parsed=z.array(accountSchema).safeParse(data);
- if(failure||!parsed.success||!parsed.data.length)return null;
- return {client,user,accounts:parsed.data};
+ let activeClient=client;let support=false;
+ let response=await client.rpc('supplier_my_accounts');
+ if(!response.error&&Array.isArray(response.data)&&response.data.length===0){
+  const delegated=await supportClient(client);if(delegated){activeClient=delegated;support=true;response=await delegated.rpc('supplier_my_accounts');}
+ }
+ const parsed=z.array(accountSchema).safeParse(response.data);
+ if(response.error||!parsed.success||!parsed.data.length)return null;
+ return {client:activeClient,user,accounts:parsed.data,support};
 }
 export async function supplierPortal(supplierId:string){
  const session=await supplierSession();const account=session?.accounts.find(a=>a.supplier_id===supplierId);

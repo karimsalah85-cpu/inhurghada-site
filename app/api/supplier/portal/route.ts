@@ -8,6 +8,7 @@ export async function POST(request:NextRequest){
  if(!(await marketplaceEnabled()))return json({error:'Not found'},404);
  const body=await request.json().catch(()=>null);if(!body||!supplierOrigin(request,body.csrf))return json({error:'Not found'},404);
  const session=await supplierSession();if(!session)return json({error:'Not found'},404);
+ if(session.support&&['logout','remove_member','revoke_invite'].includes(body.action))return json({error:'Use End session to return to admin. Team changes require the supplier’s own session.'},403);
  if(body.action==='logout'){await session.client.auth.signOut();return json({ok:true});}
  if(!session.accounts.some(a=>a.supplier_id===body.supplier_id))return json({error:'Not found'},404);
  let result;

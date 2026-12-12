@@ -7,7 +7,7 @@ export async function POST(request:NextRequest){
  const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
  if(!await marketplaceEnabled())return json({error:'Not found'},404);
  const body=await request.json().catch(()=>null);if(!body||!supplierOrigin(request,body.csrf))return json({error:'Not found'},404);
- const session=await supplierSession();if(!session||!session.accounts.some(a=>a.supplier_id===body.supplier_id&&a.role==='owner'))return json({error:'Not found'},404);
+ const session=await supplierSession();if(!session||session.support||!session.accounts.some(a=>a.supplier_id===body.supplier_id&&a.role==='owner'))return json({error:'Not found'},404);
  if(typeof body.phone!=='string'||!/^\+[1-9][0-9]{7,14}$/.test(body.phone)||!['start','verify'].includes(body.action))return json({error:'Enter a phone number with its country code.'},400);
  if(!await supplierRateLimit('supplier-phone:'+session.user.id,5))return json({error:'Please try again later.'},429);
  const sid=process.env.TWILIO_ACCOUNT_SID,token=process.env.TWILIO_AUTH_TOKEN,service=process.env.TWILIO_VERIFY_SERVICE_SID;

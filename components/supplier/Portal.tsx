@@ -1,11 +1,12 @@
 'use client';
+import AdminSupportBanner from './AdminSupportBanner';
 import {useRouter} from 'next/navigation';
 import {useEffect,useState,useSyncExternalStore} from 'react';
 import type {PortalBooking,SupplierAccount,SupplierDeparture} from '@/lib/supplier-data/session';
-type Props={accounts:SupplierAccount[];account:SupplierAccount;bookings:PortalBooking[];departures:SupplierDeparture[];csrf:string;arabic:boolean};
+type Props={support?:boolean;accounts:SupplierAccount[];account:SupplierAccount;bookings:PortalBooking[];departures:SupplierDeparture[];csrf:string;arabic:boolean};
 const control='min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900';
 const subscribe=()=>()=>{};
-export default function SupplierPortal({accounts,account,bookings,departures,csrf,arabic}:Props){
+export default function SupplierPortal({support=false,accounts,account,bookings,departures,csrf,arabic}:Props){
  const router=useRouter();
  const ready=useSyncExternalStore(subscribe,()=>true,()=>false);
  const [clock,setClock]=useState(()=>Date.now());useEffect(()=>{const timer=setInterval(()=>setClock(Date.now()),30000);return ()=>clearInterval(timer);},[]);
@@ -23,9 +24,10 @@ export default function SupplierPortal({accounts,account,bookings,departures,csr
  const manifests=bookings.filter(b=>b.state==='accepted'&&b.view.date===today);
  const manifestText=manifests.map(b=>`${b.view.reference} | ${b.view.guestName} | ${b.view.adults}+${b.view.children} | ${b.view.pickup||'-'} | ${b.view.pickupTime||'-'} | ${b.view.trip}${b.view.ops_note_for_supplier?' | '+b.view.ops_note_for_supplier:''}`).join('\n');
  return <main lang={arabic?'ar':'en'} dir={arabic?'rtl':'ltr'} className="mx-auto min-h-screen max-w-3xl space-y-6 bg-slate-50 p-4 text-slate-950 sm:p-6">
+ {support&&<AdminSupportBanner csrf={csrf} arabic={arabic} supplierName={account.business_name}/>}
  <fieldset disabled={!ready} className="contents"><nav className="flex flex-wrap gap-3"><a className="inline-flex min-h-11 items-center underline" href={`?supplier=${account.supplier_id}&lang=${arabic?'en':'ar'}`}>{arabic?'English':'العربية'}</a>
  {account.role==='owner'&&<a className="inline-flex min-h-11 items-center underline" href={`/supplier/account?supplier=${account.supplier_id}&lang=${arabic?'ar':'en'}`}>{text('Business, documents & trips','الشركة والمستندات والرحلات')}</a>}
- <form onSubmit={e=>{e.preventDefault();void submit(e.currentTarget);}}><input type="hidden" name="action" value="logout"/><button disabled={busy} className="min-h-11 px-3 underline">{text('Sign out','تسجيل الخروج')}</button></form></nav>
+ <form hidden={support} onSubmit={e=>{e.preventDefault();void submit(e.currentTarget);}}><input type="hidden" name="action" value="logout"/><button disabled={busy} className="min-h-11 px-3 underline">{text('Sign out','تسجيل الخروج')}</button></form></nav>
  {accounts.length>1&&<label className="block">{text('Business','الشركة')}<select aria-label={text('Business','الشركة')} className={control} value={account.supplier_id} onChange={e=>router.push(`/supplier/portal?supplier=${e.target.value}&lang=${arabic?'ar':'en'}`)}>{accounts.map((a,index)=><option key={a.supplier_id} value={a.supplier_id}>{a.business_name||text('Business '+(index+1),'شركة '+(index+1))}</option>)}</select></label>}
  <h1 className="break-words text-2xl font-bold">{account.business_name||text('Supplier portal','بوابة المورد')}</h1>
  <p>{text('Times are shown in Cairo time.','جميع الأوقات بتوقيت القاهرة.')} <bdi>{status(account.state)}</bdi></p>

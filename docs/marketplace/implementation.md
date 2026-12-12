@@ -21,3 +21,7 @@ Implemented contracts:
 - Durable queue, post-commit delivery, email fallback, verified phone changes, Cairo-aware next-day manifests and a gated five-minute database worker are implemented. Provider credentials, templates, worker configuration and actual receipts require release verification.
 
 The complete implementation is an integrated validation candidate. The original ordered PR/review workflow and production migration approval remain separate delivery gates. No marketplace or privacy migration has been applied to production in this worktree.
+
+## Admin assistance
+
+The dashboard includes onboarding-link creation, direct email sending and copy/email/WhatsApp sharing, plus timed support access to one supplier account or portal. Admin identity remains intact; supplier RPCs are delegated only through an explicit, scoped SQL allowlist. Access is rechecked live and actions are audited. Supplier terms, team access and phone verification remain supplier-controlled. The additive supplier_admin_support migration must be applied after the earlier marketplace migrations.

@@ -16,6 +16,7 @@ beforeAll(async()=>{
  app.stdout?.on('data',b=>output+=b.toString());app.stderr?.on('data',b=>output+=b.toString());
  const until=Date.now()+60000;while(Date.now()<until){try{const res=await fetch(base+'/supplier/login');if(res.status===200)break;}catch{}await new Promise(r=>setTimeout(r,250));}
  browser=await chromium.launch({channel:'chrome',headless:true});admin=await browser.newContext();
+ await admin.route('https://synthetic.supabase.co/**',async route=>{const url=new URL(route.request().url());const response=await route.fetch({url:backend.origin+url.pathname+url.search});await route.fulfill({response});});
  const login=await admin.request.post(base+'/api/admin/login',{headers:{Origin:base},data:{email:owner.email,password:'synthetic-password'}});
  expect(login.status(),await login.text()+output+backend.failures.join('\n')).toBe(200);
 },120000);
@@ -66,7 +67,7 @@ for(const language of ['en','ar'] as const)it(`runs invite to manifest with actu
  await Promise.all([page.waitForEvent('load'),page.getByRole('button',{name:label('Save revision','حفظ المراجعة'),exact:true}).click()]);
  const revision=(await backend.db.query<{id:string}>('select id from public.supplier_trip_revisions where supplier_id=$1',[supplier])).rows[0].id;
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=','base64');
- const photoInput=page.getByLabel(label('Draft photo','صورة المسودة'),{exact:true});await photoInput.setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:png});
+ const photoInput=page.getByLabel(label('Draft photo','صورة المسودة'),{exact:true});await expect.poll(()=>photoInput.isEnabled()).toBe(true);await photoInput.setInputFiles({name:'synthetic.png',mimeType:'image/png',buffer:png});
  await expect.poll(async()=>Number((await backend.db.query<{n:number}>('select count(*)::int n from public.supplier_revision_photos where revision_id=$1',[revision])).rows[0].n)).toBe(1);
  await page.getByRole('button',{name:label('Edit / submit revision','تعديل وإرسال المراجعة'),exact:true}).click();
  await page.getByLabel(label('Submit for review (approved capacity required)','إرسال للمراجعة (تلزم سعة معتمدة)'),{exact:true}).check();
@@ -88,3 +89,36 @@ for(const language of ['en','ar'] as const)it(`runs invite to manifest with actu
  }
  await context.close();
 },240000);
+it('admin shares onboarding and assists one supplier without changing their admin login',async()=>{
+ const supplier=await createSupplier(backend.db,'Synthetic admin assisted supplier');
+ const page=await admin.newPage();await page.goto(base+'/admin/marketplace');await page.waitForLoadState('networkidle');
+ const invites=page.getByRole('heading',{name:'Invite an existing supplier',exact:true}).locator('..');
+ await invites.locator('select[name="supplier_id"]').selectOption(supplier);
+ await invites.getByLabel('Owner email',{exact:true}).fill('assisted-owner@example.test');
+ await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/admin/marketplace')&&r.request().method()==='POST'),invites.getByRole('button',{name:'Create onboarding link',exact:true}).click()]);
+ const share=page.getByRole('complementary',{name:'Supplier onboarding link'});await share.waitFor();
+ expect(await share.getByRole('link',{name:'Share by WhatsApp'}).getAttribute('href')).toContain('wa.me/');
+ const mailCount=backend.emails.length;
+ await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/admin/marketplace')&&r.request().method()==='POST'),share.getByRole('button',{name:'Send onboarding email',exact:true}).click()]);
+ await expect.poll(()=>share.textContent()).toContain('accepted by the provider');expect(backend.emails).toHaveLength(mailCount+1);expect(backend.emails.at(-1)).toContain('/supplier/join/');
+ const support=page.getByRole('heading',{name:'Work on behalf of a supplier',exact:true}).locator('..');
+ await support.locator('select[name="supplier_id"]').selectOption(supplier);await support.getByLabel('Reason for access').fill('Help complete synthetic onboarding');
+ await support.getByRole('button',{name:'Open supplier account',exact:true}).click();await page.waitForURL('**/supplier/account**');await page.waitForLoadState('networkidle');
+ const workspace=page.locator('#main-content');
+ await workspace.getByText('You are acting on behalf of this supplier',{exact:true}).waitFor();
+ await workspace.getByLabel('Business name',{exact:true}).fill('Synthetic assisted business');await workspace.getByLabel('Destination',{exact:true}).fill('Synthetic harbour');await workspace.getByLabel('Contact name',{exact:true}).fill('Synthetic owner');
+ expect(await workspace.getByRole('checkbox',{name:'I accept supplier-terms-v1'}).count()).toBe(0);
+ await Promise.all([page.waitForEvent('load'),workspace.getByRole('button',{name:'Save business information',exact:true}).click()]);
+ const profile=(await backend.db.query('select business_name,terms_version,email from public.supplier_accounts where supplier_id=$1',[supplier])).rows[0];expect(profile).toMatchObject({business_name:'Synthetic assisted business',terms_version:null,email:null});
+ await workspace.getByRole('button',{name:'2. Documents',exact:true}).click();
+ await page.locator('#main-content select[name="document_type"]').selectOption('operating_licence');await page.locator('#main-content input[name="expires_on"]').fill('2031-01-01');
+ await page.locator('#main-content input[name="file"]').setInputFiles({name:'synthetic.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nSynthetic admin document.\n%%EOF')});
+ await Promise.all([page.waitForEvent('load'),workspace.getByRole('button',{name:'Upload document',exact:true}).click()]);
+ expect((await backend.db.query('select id from public.supplier_documents where supplier_id=$1',[supplier])).rows).toHaveLength(1);
+ for(const lang of ['en','ar']){await page.goto(base+`/supplier/account?supplier=${supplier}&lang=${lang}`);await page.waitForLoadState('networkidle');for(const width of [320,390]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}await page.screenshot({path:`output/playwright/marketplace-admin-support-${lang}-390.png`,fullPage:true});}
+ await workspace.getByRole('button',{name:'إنهاء الجلسة والعودة للإدارة',exact:true}).click();await page.waitForURL('**/admin/marketplace');
+ expect((await admin.cookies()).some(c=>c.name==='drs_supplier_support')).toBe(false);
+ expect((await backend.db.query('select * from public.supplier_users where user_id=$1',[owner.uid])).rows).toHaveLength(0);
+ const events=(await backend.db.query<{actor:string}>('select actor from public.supplier_audit_events where supplier_id=$1 and action like \'admin_support%\'',[supplier])).rows;expect(events.length).toBeGreaterThan(3);expect(events.every(e=>e.actor===owner.uid)).toBe(true);
+ await page.close();
+},120000);

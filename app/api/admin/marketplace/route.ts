@@ -5,7 +5,8 @@ import {createAdminClient} from '@/utils/supabase/admin';
 import {getActiveAdminProfile} from '@/lib/admin-auth';
 import {marketplaceEnabled} from '@/lib/marketplace';
 import {hasValidRequestOrigin} from '@/lib/request-origin';
-import {opaqueToken,tokenHash,supplierRateLimit} from '@/lib/marketplace-security';
+import {sendBookingEmail} from '@/lib/booking-service';
+import {opaqueToken,tokenHash,validToken,supplierRateLimit} from '@/lib/marketplace-security';
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 async function authorized(){const client=await createClient();const {data:{user}}=await client.auth.getUser();if(!user||!await getActiveAdminProfile(client,user))return null;return {client,user};}
 export async function GET(){
@@ -36,6 +37,18 @@ export async function POST(request:NextRequest){
   const db=createAdminClient();if(!db)return json({error:'Unavailable'},503);const token=opaqueToken();
   const {error}=await db.from('supplier_invitations').insert({supplier_id:body.supplier_id,recipient:body.email.trim().toLowerCase(),channel:'email',role:'owner',token_hash:tokenHash(token)});
   return error?json({error:'Unable to create invitation'},503):json({ok:true,url:new URL('/supplier/join/'+token,request.nextUrl.origin).toString()});
+ }
+ case 'send_invite':{
+  const {data:permissions}=await auth.client.rpc('marketplace_permissions');if(!permissions?.approve)return json({error:'Unauthorized'},403);
+  if(!validToken(body.token))return json({error:'Invalid invitation'},400);
+  if(!await supplierRateLimit('marketplace-invite-email:'+auth.user.id,5))return json({error:'Please try again later.'},429);
+  const db=createAdminClient();if(!db)return json({error:'Unavailable'},503);
+  const {data:invite,error}=await db.from('supplier_invitations').select('id,supplier_id,recipient').eq('token_hash',tokenHash(body.token)).eq('channel','email').is('revoked_at',null).is('redeemed_at',null).gt('expires_at',new Date().toISOString()).maybeSingle();
+  if(error||!invite)return json({error:'Invitation is expired or unavailable. Create a new link.'},409);
+  const url=new URL('/supplier/join/'+body.token,request.nextUrl.origin).toString();
+  const delivery=await sendBookingEmail(invite.recipient,'Daily Red Sea supplier onboarding',`<p>Please complete your supplier onboarding / يرجى إكمال إعداد حساب المورد.</p><p><a href="${url}">Open your supplier account / افتح حساب المورد</a></p><p>This private link expires seven days after creation. A verification code will be sent to your email. / ينتهي الرابط الخاص بعد سبعة أيام من إنشائه، وسيُرسل رمز التحقق إلى بريدك الإلكتروني.</p>`,undefined,{bcc:false});
+  await db.from('supplier_audit_events').insert({supplier_id:invite.supplier_id,actor:auth.user.id,action:'admin_onboarding_email',details:{invitation_id:invite.id,provider_accepted:delivery.success}});
+  return delivery.success?json({ok:true,provider_accepted:true}):json({error:'Email was not accepted by the provider. Copy or share the onboarding link instead.'},503);
  }
  case 'document_download':{
   const {data:permissions}=await auth.client.rpc('marketplace_permissions');if(!permissions?.approve)return json({error:'Unauthorized'},403);
