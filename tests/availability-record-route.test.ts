@@ -6,7 +6,7 @@ type Row = Record<string, unknown>;
 const db = vi.hoisted(() => ({ tables: {} as Record<string, Record<string, unknown>[]>, deleteError: null as { code: string; message: string } | null, writes: [] as Array<{ table: string; op: string; value: unknown }> }));
 
 vi.mock("@/lib/admin-permission", () => ({ hasLivePermission: async () => true }));
-vi.mock("@/lib/admin-auth", () => ({ isAuthorizedAdmin: () => true }));
+vi.mock("@/lib/admin-auth", () => ({ isAuthorizedAdmin: async () => true }));
 vi.mock("@/lib/request-origin", () => ({ hasValidRequestOrigin: () => true }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 vi.mock("@/utils/supabase/server", () => ({

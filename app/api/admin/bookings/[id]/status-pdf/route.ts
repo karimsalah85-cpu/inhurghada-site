@@ -14,7 +14,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!isAuthorizedAdmin(user)) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  if (!(await isAuthorizedAdmin(supabase, user))) return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
 
   const { data: booking, error } = await supabase
     .from("bookings")

@@ -32,7 +32,7 @@ const cairoToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Afr
 async function authorized() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  return { supabase, user, allowed: isAuthorizedAdmin(user) };
+  return { supabase, user, allowed: (await isAuthorizedAdmin(supabase, user)) };
 }
 const resourcePermission: Record<Resource, AdminPermission> = { content: "content", media: "content", availability: "operations", staff: "operations", assignments: "operations", notes: "operations", templates: "operations", queue: "operations", settings: "settings", redirects: "content" };
 

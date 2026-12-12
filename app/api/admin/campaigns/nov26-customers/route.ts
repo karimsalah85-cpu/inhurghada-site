@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
   if (!hasValidRequestOrigin(request)) return json({ error: "Invalid origin." }, 403);
   if (process.env.VERCEL_ENV === "preview") return json({ error: "Disabled in preview." }, 503);
   const auth = await getAdminAuthorization("edit_bookings");
-  if (!auth.allowed || !isAdminOwner(auth.user)) return json({ error: "Unauthorized" }, auth.user ? 403 : 401);
+  if (!auth.allowed || !(await isAdminOwner(auth.supabase, auth.user))) return json({ error: "Unauthorized" }, auth.user ? 403 : 401);
   const input = await request.json().catch(() => null) as { mode?: string; expectedCount?: number } | null;
   const mode = input?.mode;
   if (mode !== "preview" && mode !== "test" && mode !== "send") return json({ error: "Choose preview, test or send." }, 400);

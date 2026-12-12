@@ -6,11 +6,8 @@ import { tourDimensions } from "@/lib/finance/dimensions";
 import AdminLegacyHashRedirect from "@/components/admin/AdminLegacyHashRedirect";
 import { createClient } from "@/utils/supabase/server";
 import {
-  adminRoles,
-  isAdminOwner,
-  isAuthorizedAdmin,
+  getActiveAdminProfile,
   type AdminPermission,
-  type AdminRole,
 } from "@/lib/admin-auth";
 import { hasLivePermission } from "@/lib/admin-permission";
 import {
@@ -231,7 +228,8 @@ export default async function AdminPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!isAuthorizedAdmin(user)) redirect("/admin/login");
+  const profile = await getActiveAdminProfile(supabase, user);
+  if (!profile) redirect("/admin/login");
   const { data: assurance } =
     await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (assurance?.nextLevel === "aal2" && assurance.currentLevel !== "aal2")
@@ -278,11 +276,7 @@ export default async function AdminPage({
   for (const permission of allPermissions) {
     if (await permissionChecks[permission]) permissions.push(permission);
   }
-  const role = isAdminOwner(user)
-    ? "owner"
-    : adminRoles.includes(user?.app_metadata?.admin_role as AdminRole)
-      ? (user?.app_metadata?.admin_role as AdminRole)
-      : "operator";
+  const role = profile.role;
 
   const workspacePath = workspace === "overview" ? "/admin" : `/admin/${workspace}`;
   const destination = adminNav.flatMap((group) => group.sections.flatMap((section) => section.pages)).find((page) => page.href === workspacePath);
@@ -557,7 +551,7 @@ export default async function AdminPage({
             rowsMayBeTruncated={rowsMayBeTruncated}
             permissions={permissions}
             currentRole={role}
-            isOwner={isAdminOwner(user)}
+            isOwner={profile.role === "owner"}
             analyticsRange={analyticsRange}
             initialControlPanel={controlPanel}
             renderedAt={bookingsLoadedAt}

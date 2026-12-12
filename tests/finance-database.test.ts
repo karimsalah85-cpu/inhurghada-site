@@ -448,7 +448,7 @@ describe("permissions, RLS and audit", () => {
     const { rows } = await db.query<{ actor_email: string; action: string }>(
       "select actor_email, action from public.admin_audit_log where resource_type = 'booking_financial_lines' and resource_id = $1 order by id", [line.id]);
     expect(rows[0]).toEqual({ actor_email: "system", action: "insert" });
-    expect(rows.some((row) => row.actor_email === "info@dailyredsea.com" && row.action === "update")).toBe(true);
+    expect(rows.some((row) => row.actor_email === owner.email && row.action === "update")).toBe(true);
   });
 });
 

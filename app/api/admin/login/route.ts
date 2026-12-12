@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!isAuthorizedAdmin(data.user)) {
+    if (!(await isAuthorizedAdmin(supabase, data.user))) {
       await supabase.auth.signOut();
       return NextResponse.json(
         { error: "This account is not authorized for the admin area." },

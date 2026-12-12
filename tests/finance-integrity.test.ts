@@ -80,7 +80,7 @@ describe("audit trail", () => {
     await db.query("update public.bookings set amount = 110, payment_status = 'paid' where id = $1", [booking]);
     const rows = await auditRows("bookings", booking);
     expect(rows.map((row) => row.action)).toEqual(["insert", "update"]);
-    expect(rows[1].actor_email).toBe("info@dailyredsea.com");
+    expect(rows[1].actor_email).toBe(owner.email);
     expect([rows[1].before_data?.amount, rows[1].after_data?.amount]).toEqual([120, 110]);
     expect(rows[1].after_data?.payment_status).toBe("paid");
     expect(rows[1].after_data).not.toHaveProperty("customer_name");

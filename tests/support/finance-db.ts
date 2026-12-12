@@ -22,6 +22,8 @@ export async function createFinanceDatabase() {
   for (const file of readdirSync(migrations).filter((name) => name.endsWith(".sql")).sort()) {
     await db.exec(readFileSync(new URL(file, migrations), "utf8"));
   }
+  await db.query("insert into auth.users(id, email) values ($1, $2)", [owner.uid, owner.email]);
+  await db.query("insert into public.admin_profiles(id, email, role, active) values ($1, $2, 'owner', true)", [owner.uid, owner.email]);
   return db;
 }
 
@@ -40,7 +42,7 @@ export async function createStaff(db: FinanceDb, role: string) {
   return { uid, email };
 }
 
-export const owner = { uid: null, email: "info@dailyredsea.com" };
+export const owner = { uid: "10000000-0000-4000-8000-000000000001", email: "owner@example.test" };
 export const system = { uid: null, email: null };
 
 let referenceSerial = 0;
