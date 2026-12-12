@@ -38,6 +38,10 @@ for(const language of ['en','ar'] as const)it(`runs invite to manifest with actu
  const code=backend.emails.at(-1)?.match(/code: (\d{6})/)?.[1];expect(code,backend.failures.join('\n')).toBeTruthy();
  await page.getByLabel(label('Verification code','رمز التحقق'),{exact:true}).fill(code!);
  const [verified]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/supplier/auth')),page.getByRole('button',{name:label('Verify & continue','تحقق وتابع'),exact:true}).click()]);expect(verified.status(),await verified.text()+backend.failures.join('\n')).toBe(200);await page.waitForURL('**/supplier/portal**');
+ const returning=await browser.newContext({viewport:{width:375,height:812}}),signIn=await returning.newPage();await signIn.goto(base+'/supplier/login'+(ar?'?lang=ar':''));
+ const codesBefore=backend.emails.length;await signIn.getByLabel(label('Email','البريد الإلكتروني'),{exact:true}).fill(`browser-${language}@example.test`);await signIn.getByRole('button',{name:label('Send verification code','إرسال رمز التحقق'),exact:true}).click();
+ await signIn.getByLabel(label('Verification code','رمز التحقق'),{exact:true}).waitFor();expect(backend.emails).toHaveLength(codesBefore+1);const signInCode=backend.emails.at(-1)?.match(/sign-in code: (\d{6,8})/)?.[1];expect(signInCode).toBeTruthy();
+ await signIn.getByLabel(label('Verification code','رمز التحقق'),{exact:true}).fill(signInCode!);await signIn.getByRole('button',{name:label('Verify & continue','تحقق وتابع'),exact:true}).click();await signIn.waitForURL('**/supplier/portal**');await returning.close();
  await page.getByRole('link',{name:label('Business, documents & trips','الشركة والمستندات والرحلات'),exact:true}).click();
  await page.getByLabel(label('Business name','اسم الشركة'),{exact:true}).fill('Synthetic browser business');
  await page.getByLabel(label('Destination','الوجهة'),{exact:true}).fill('Synthetic harbour');

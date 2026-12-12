@@ -1,5 +1,6 @@
 import {randomInt} from 'node:crypto';
 import {NextRequest,NextResponse} from 'next/server';
+import type {EmailOtpType} from '@supabase/supabase-js';
 import {createAdminClient} from '@/utils/supabase/admin';
 import {createClient} from '@/utils/supabase/server';
 import {marketplaceEnabled} from '@/lib/marketplace';
@@ -18,7 +19,13 @@ export async function POST(request:NextRequest){
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||!(await supplierRateLimit('supplier-login:'+tokenHash(email),5)))return reply({ok:true});
   // Never create users through the public login flow. Auth verifies OTP; table membership authorizes access.
   const eligible=await db.rpc('supplier_login_recipient',{p_email:email});if(eligible.error||eligible.data!==true)return reply({ok:true});
-  await client.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
+  // Supabase's own mailer sends a link, not a code, so create the code here and
+  // deliver it ourselves. The recipient check above guarantees the user exists.
+  const {data:link,error:linkError}=await db.auth.admin.generateLink({type:'magiclink',email});
+  const code=link?.properties?.email_otp;
+  if(linkError||!code){console.error('Supplier sign-in code could not be created',linkError?.code);return reply({ok:true});}
+  const sent=await sendBookingEmail(email,'Daily Red Sea sign-in code',`<p>Daily Red Sea supplier sign-in code: ${code}. Do not share this code.</p>`,undefined,{bcc:false});
+  if(!sent.success)console.error('Supplier sign-in code could not be delivered');
   return reply({ok:true});
  }
  if(body.action==='login_verify'){
@@ -52,7 +59,9 @@ export async function POST(request:NextRequest){
  if(linkError||!link.user||!link.properties?.hashed_token)return denied();
  const {data:supplier,error:redeemError}=await db.rpc('supplier_redeem_invite',{p_hash:hash,p_code_hash:codeHash,p_user:link.user.id});
  if(redeemError||!supplier)return denied();
- const {error:sessionError}=await client.auth.verifyOtp({token_hash:link.properties.hashed_token,type:'magiclink'});
+ // Auth returns a 'signup' token for a new user and 'magiclink' for an existing one.
+ const {error:sessionError}=await client.auth.verifyOtp({token_hash:link.properties.hashed_token,type:link.properties.verification_type as EmailOtpType});
+ if(sessionError)console.error('Supplier invitation session failed',sessionError.code);
  if(sessionError)return reply({error:'Invitation redeemed. Use supplier sign in to continue.'},409);
  const response=reply({ok:true,supplier_id:supplier});response.cookies.delete(inviteCookie);return response;
 }

@@ -8,7 +8,7 @@ export async function marketplaceTestServer(){
  const userData=(id:string,email:string)=>({id,aud:'authenticated',role:'authenticated',email,email_confirmed_at:new Date().toISOString(),confirmed_at:new Date().toISOString(),app_metadata:{provider:'email',providers:['email']},user_metadata:{},identities:[],created_at:new Date().toISOString()});
  const jwt=(id:string,email:string)=>[Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'),Buffer.from(JSON.stringify({sub:id,email,role:'authenticated',aud:'authenticated',iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+3600,aal:'aal1',session_id:randomUUID()})).toString('base64url'),'synthetic-signature'].join('.');
  const session=(id:string,email:string)=>({access_token:jwt(id,email),refresh_token:randomUUID(),token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user:userData(id,email)});
- const links=new Map<string,{id:string;email:string}>(),files=new Map<string,{bytes:Buffer;mime:string}>();const emails:string[]=[];const failures:string[]=[];
+ const links=new Map<string,{id:string;email:string;type:string}>(),files=new Map<string,{bytes:Buffer;mime:string}>();const emails:string[]=[];const failures:string[]=[];
  const send=(res:ServerResponse,data:unknown,status=200)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
  let origin='';
  const server=createServer(async(req:IncomingMessage,res:ServerResponse)=>{
@@ -21,13 +21,13 @@ export async function marketplaceTestServer(){
  const service=bearer==='synthetic-e2e-service';
  if(url.pathname.startsWith('/auth/v1/')){
   if(url.pathname.endsWith('/user')){send(res,userData(identity.id||owner.uid,identity.email||owner.email));return;}
-  if(url.pathname.endsWith('/otp')){emails.push('Synthetic login code 123456');send(res,{});return;}
+  if(url.pathname.endsWith('/otp')){send(res,{msg:'Supplier codes must use the booking mailer'},400);return;}
   if(url.pathname.endsWith('/admin/generate_link')){
    const email=String(body.email),found=(await db.query<{id:string}>('select id from auth.users where email=$1',[email])).rows[0];const id=found?.id||randomUUID();
    if(!found)await db.query('insert into auth.users(id,email) values($1,$2)',[id,email]);
-   const hash=randomUUID();links.set(hash,{id,email});send(res,{...userData(id,email),action_link:'https://synthetic.example.test/verify',email_otp:'123456',hashed_token:hash,redirect_to:'',verification_type:'magiclink'});return;
+   const hash=randomUUID(),type=found?'magiclink':'signup';links.set(hash,{id,email,type});send(res,{...userData(id,email),action_link:'https://synthetic.example.test/verify',email_otp:'123456',hashed_token:hash,redirect_to:'',verification_type:type});return;
   }
-  if(url.pathname.endsWith('/verify')){const link=links.get(String(body.token_hash));if(link){links.delete(String(body.token_hash));send(res,session(link.id,link.email));return;}
+  if(url.pathname.endsWith('/verify')){const link=links.get(String(body.token_hash));if(link&&link.type===body.type){links.delete(String(body.token_hash));send(res,session(link.id,link.email));return;}
    const found=(await db.query<{id:string}>('select id from auth.users where email=$1',[body.email])).rows[0];if(found&&body.token==='123456'){send(res,session(found.id,String(body.email)));return;}send(res,{msg:'Invalid code'},400);return;
   }
   if(url.pathname.endsWith('/token')){if(body.email===owner.email&&body.password==='synthetic-password'){send(res,session(owner.uid,owner.email));return;}send(res,{msg:'Invalid credentials'},400);return;}
