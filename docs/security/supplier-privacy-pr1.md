@@ -36,3 +36,5 @@ Rollback: keep the switch OFF and retain the privacy migration. Do not restore o
 ## Validation
 
 Synthetic-only database and route tests exercise masking, old-token 404s, flag defaults, archive restrictions, snapshot replies, token expiry/revocation and strict payload parsing. EN/AR 375px screenshots under `output/playwright/supplier-privacy-*-375.png` are generated from the actual server component with synthetic mocked boundary data; they are not production booking screenshots. Checked 320/375/390px: no horizontal overflow and buttons at least 44px high. Preview keeps the marketplace OFF; live happy-path provider delivery is intentionally not exercised.
+
+Supplier reply forms keep `Referrer-Policy: no-referrer`. Native Chrome forms may use `Origin: null`; those require `Sec-Fetch-Site: same-origin` plus a separate 256-bit HttpOnly double-submit CSRF cookie. All replies require constant-time CSRF equality. SameSite=Lax permits the initial redirect after a webmail link click. Office reply notifications include reference/action/supplier reply only. Mixed manifests omit unsupported multi-trip stops with a staff warning, while database errors block all sharing.

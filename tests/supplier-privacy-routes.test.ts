@@ -6,7 +6,7 @@ import {supplierView} from "./support/supplier-view";
 const mocks=vi.hoisted(()=>({enabled:true,rpc:vi.fn(),cookie:undefined as string|undefined}));
 vi.mock("@/lib/marketplace",()=>({marketplaceEnabled:async()=>mocks.enabled}));
 vi.mock("@/utils/supabase/admin",()=>({createAdminClient:()=>({rpc:mocks.rpc})}));
-vi.mock("next/headers",()=>({cookies:async()=>({get:()=>mocks.cookie?{value:mocks.cookie}:undefined})}));
+vi.mock("next/headers",()=>({cookies:async()=>({get:(name:string)=>name==="drs_supplier_csrf"?{value:"a".repeat(64)}:mocks.cookie?{value:mocks.cookie}:undefined})}));
 vi.mock("next/navigation",()=>({notFound:()=>{throw new Error("NOT_FOUND");},usePathname:()=>"/supplier/request"}));
 import {GET} from "@/app/supplier/[token]/route";
 import {POST as legacyReply} from "@/app/api/supplier-requests/[token]/route";
@@ -32,6 +32,8 @@ describe("legacy supplier route boundary",()=>{
   expect(response.status).toBe(302);
   expect(response.headers.get("location")).toBe("https://example.test/supplier/request");
   expect(response.headers.get("set-cookie")).toContain("HttpOnly");
+  expect(response.headers.get("set-cookie")).toContain("SameSite=lax");
+  expect(response.cookies.get("drs_supplier_csrf")?.value).toMatch(/^[a-f0-9]{64}$/);
   expect(response.headers.get("referrer-policy")).toBe("no-referrer");
   expect(response.headers.get("x-robots-tag")).toBe("noindex");
   expect(mocks.rpc.mock.calls[0][1].p_token_hash).not.toBe(token);

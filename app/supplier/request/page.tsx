@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { supplierCsrfCookie } from "@/lib/supplier-request-token";
 import { notFound } from "next/navigation";
 import { loadSupplierShare } from "@/lib/supplier-data/legacy";
 import { detailRows } from "@/lib/supplier-dispatch";
@@ -15,6 +17,7 @@ export default async function SupplierRequestPage({searchParams}:{searchParams:P
     {done?<p role="status">{arabic?"تم استلام الرد":"Response received"}</p>:null}
     <dl className="divide-y">{detailRows(share.details,arabic?"ar":"en").map(([label,value])=><div key={label} className="py-3"><dt className="text-sm text-slate-500">{label}</dt><dd className="break-words font-semibold"><bdi>{value}</bdi></dd></div>)}</dl>
     <form method="post" action="/api/supplier-requests/respond" className="mt-6 space-y-3">
+      <input type="hidden" name="csrf" value={(await cookies()).get(supplierCsrfCookie)?.value || ""}/>
       <input type="hidden" name="version" value={share.updated_at}/>
       <input type="hidden" name="lang" value={arabic?"ar":"en"}/>
       <label className="block" htmlFor="supplier-note">{arabic?"سبب الاعتذار أو طلب التعديل":"Reason for decline or change"}</label>

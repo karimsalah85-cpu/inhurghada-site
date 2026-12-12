@@ -147,7 +147,7 @@ export default function SupplierDispatch({ bookingId, bookingCurrency, bookingCa
                 <label className="text-sm font-semibold">Internal supplier cost (not shared)<input type="number" min="0" step="0.01" inputMode="decimal" value={form.amount_due} onChange={(e) => setForm({ ...form, amount_due: e.target.value })} className="mt-1 w-full rounded-xl border p-2 font-normal" /></label>
                 <label className="text-sm font-semibold">Currency<input value={form.amount_due_currency} maxLength={3} onChange={(e) => setForm({ ...form, amount_due_currency: e.target.value.toUpperCase() })} className="mt-1 w-full rounded-xl border p-2 font-normal uppercase" /></label>
               </div>
-              <label className="block text-sm font-semibold">Operations note for supplier (ops only)<textarea value={form.note} maxLength={1000} rows={2} onChange={(e) => setForm({ ...form, note: e.target.value })} className="mt-1 w-full rounded-xl border p-2 font-normal" /></label>
+              <label className="block text-sm font-semibold">Operations note for suppliers (ops only; shared across this booking)<textarea value={form.note} maxLength={1000} rows={2} onChange={(e) => setForm({ ...form, note: e.target.value })} className="mt-1 w-full rounded-xl border p-2 font-normal" /></label>
             </>
           ) : null}
           <button disabled={busy || !form.supplier_id} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-violet-700 p-2.5 font-bold text-white disabled:opacity-50"><Send size={16} />{form.whatsapp || form.email ? "Send request" : "Create request"}</button>

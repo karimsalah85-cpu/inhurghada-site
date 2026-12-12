@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { siteUrl } from "@/lib/seo";
 
+export const supplierCsrfCookie = "drs_supplier_csrf";
 export const supplierShareCookie = "drs_supplier_share";
 const pattern = /^ss1_[A-Za-z0-9_-]{43}$/;
 export const supplierTokenLifetimeSeconds = 72 * 60 * 60;

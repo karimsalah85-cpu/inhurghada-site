@@ -48,10 +48,19 @@ export default async function ManifestPage({ searchParams }: { searchParams: Pro
   const groups = buildManifest(rows, (assignments || []) as ManifestAssignment[], people, zoneData);
   const database=createAdminClient();
   let masked=false;
+  const manualReferences:string[]=[];
   try {
     if(!database) throw new Error("Unavailable");
     const pairs=await Promise.all(rows.map(async row=>[row.id,await loadBookingForSupplier(database,row.id)] as const));
     const views=new Map(pairs);
+    for(const group of groups) {
+      group.stops=group.stops.filter(stop=>{
+        if(views.get(stop.bookingId)) return true;
+        manualReferences.push(stop.reference);
+        return false;
+      });
+      group.guests=group.stops.reduce((sum,stop)=>sum+stop.total,0);
+    }
     for(const group of groups) for(const stop of group.stops) {
       const view=views.get(stop.bookingId);
       if(!view) throw new Error("Unavailable");
@@ -66,6 +75,7 @@ export default async function ManifestPage({ searchParams }: { searchParams: Pro
 
 
   return <AdminPageFrame eyebrow="Dispatch & calendar" title="Pickup manifest" description="Every pickup for the day, grouped by boat, vehicle or guide, in pickup-time order. Print it or send each list on WhatsApp.">
-    {error || !masked ? <p role="alert" className="rounded-2xl bg-rose-50 p-4 text-rose-800">{error ? "Manifest unavailable" : "Apply the supplier privacy migration before printing or sharing manifests."}</p> : <PickupManifest date={date} groups={groups} />}
+    {manualReferences.length && masked ? <p role="alert" className="rounded-2xl bg-amber-50 p-4 text-amber-900">Multi-trip or unsupported bookings: handle manually — {manualReferences.join(", ")}. These bookings are excluded from shared and printed lists.</p> : null}
+    {error || !masked ? <p role="alert" className="rounded-2xl bg-rose-50 p-4 text-rose-800">{error ? "Manifest unavailable" : "Apply the supplier privacy migration before printing or sharing manifests."}</p> : <PickupManifest date={date} groups={groups.filter(group=>group.stops.length)} />}
   </AdminPageFrame>;
 }
