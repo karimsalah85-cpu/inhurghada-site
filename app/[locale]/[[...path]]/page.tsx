@@ -28,6 +28,7 @@ import BookingPage from "@/app/booking/page";
 import CheckoutPage from "@/app/checkout/page";
 import BookingConfirmationPage from "@/app/booking/confirmation/page";
 import { AboutPage } from "@/components/pages/AboutPage";
+import PartnerPage from "@/components/pages/PartnerPage";
 import { ContactPage } from "@/components/pages/ContactPage";
 import { FaqPage } from "@/components/pages/FaqPage";
 import { PrivacyPolicyPage } from "@/components/pages/PrivacyPolicyPage";
@@ -65,12 +66,12 @@ function pageKind(path: string[]) {
   if (path.length === 2 && path[0] === "destinations" && getDestination(path[1])) return "destination";
   if (path.length === 1 && path[0] === "blog") return "blog";
   if (path.length === 2 && path[0] === "blog") return "blog-post";
-  return ["booking", "booking/confirmation", "checkout", "cart", "transfers", "privacy-policy", "terms-conditions", "about", "contact", "faq", "referrals", "hurghada/fair-prices"].includes(path.join("/")) ? path.join("/") : null;
+  return ["booking", "booking/confirmation", "checkout", "cart", "transfers", "privacy-policy", "terms-conditions", "about", "contact", "become-a-partner", "faq", "referrals", "hurghada/fair-prices"].includes(path.join("/")) ? path.join("/") : null;
 }
 
 export async function generateStaticParams() {
   const destinationCategoryPaths = destinations.flatMap((destination) => tourCategories.filter((category) => category.slug !== "excursions" && fallbackTours.some((tour) => tour.destinationSlug === destination.slug && category.matches(tour))).map((category) => [destination.slug, category.slug]));
-  const paths = [[], ["your-guide"], ...liveFreeGuides.map((guide) => ["your-guide", guide.slug]), ["tours"], ["blog"], ...destinations.map((destination) => ["destinations", destination.slug]), ["booking"], ["booking", "confirmation"], ["checkout"], ["cart"], ["transfers"], ["privacy-policy"], ["terms-conditions"], ["about"], ["contact"], ["faq"], ["referrals"], ["hurghada", "fair-prices"], ...tourCategories.map((category) => ["hurghada", category.slug]), ...destinationCategoryPaths, ...fallbackTours.filter((tour) => tour.listingStatus !== "unlisted").map((tour) => ["tours", tour.slug]), ...fallbackBlogPosts.map((post) => ["blog", post.slug])];
+  const paths = [[], ["your-guide"], ...liveFreeGuides.map((guide) => ["your-guide", guide.slug]), ["tours"], ["blog"], ...destinations.map((destination) => ["destinations", destination.slug]), ["booking"], ["booking", "confirmation"], ["checkout"], ["cart"], ["transfers"], ["privacy-policy"], ["terms-conditions"], ["about"], ["contact"], ["become-a-partner"], ["faq"], ["referrals"], ["hurghada", "fair-prices"], ...tourCategories.map((category) => ["hurghada", category.slug]), ...destinationCategoryPaths, ...fallbackTours.filter((tour) => tour.listingStatus !== "unlisted").map((tour) => ["tours", tour.slug]), ...fallbackBlogPosts.map((post) => ["blog", post.slug])];
   return locales.flatMap((locale) => paths.filter((path) => path[0] !== "blog" || path.length !== 2 || hasBlogTranslation(path[1], locale)).map((path) => ({ locale, path })));
 }
 
@@ -94,8 +95,8 @@ export async function generateMetadata({ params }: LocalizedPageProps): Promise<
   const confirmationTitle = { en: "Booking confirmation", de: "Buchungsbestätigung", ru: "Подтверждение бронирования", ar: "تأكيد الحجز", pl: "Potwierdzenie rezerwacji", zh: "预订确认", it: "Conferma di prenotazione" }[locale];
   const referralTitle = referralCopy[locale].heading;
   const referralDescription = referralCopy[locale].tagline;
-  const titles: Record<string, string> = { "your-guide": freeGuideUi[locale].metaTitle, "your-guide-destination": `${getDestination(path[1])?.name ?? ""} | ${freeGuideUi[locale].metaTitle}`, home: dictionary.heroTitle, tours: dictionary.tours, blog: `${dictionary.tours} · Blog`, destination: `${getDestination(path[1])?.name || "Red Sea"} · ${dictionary.tours}`, booking: dictionary.bookingTitle, "booking/confirmation": confirmationTitle, checkout: dictionary.checkoutTitle, cart: dictionary.bookingTitle, transfers: transferCopy[locale].title, "privacy-policy": dictionary.privacyTitle, "terms-conditions": dictionary.termsTitle, about: `${dictionary.about} Daily Red Sea`, contact: dictionary.contact, faq: `${dictionary.tours} FAQ`, referrals: referralTitle, "hurghada/fair-prices": fairPriceCopy[locale].metaTitle };
-  const descriptions: Record<string, string> = { "your-guide": freeGuideUi[locale].metaDescription, "your-guide-destination": freeGuideUi[locale].metaDescription, home: dictionary.siteDescription, tours: dictionary.siteDescription, blog: dictionary.siteDescription, destination: dictionary.siteDescription, booking: dictionary.bookingText, "booking/confirmation": dictionary.bookingText, checkout: dictionary.checkoutText, cart: dictionary.checkoutText, transfers: transferCopy[locale].description, "privacy-policy": dictionary.privacyText, "terms-conditions": dictionary.termsText, about: dictionary.whyText, contact: dictionary.bookingText, faq: dictionary.siteDescription, referrals: referralDescription, "hurghada/fair-prices": fairPriceCopy[locale].metaDescription };
+  const titles: Record<string, string> = { "your-guide": freeGuideUi[locale].metaTitle, "your-guide-destination": `${getDestination(path[1])?.name ?? ""} | ${freeGuideUi[locale].metaTitle}`, home: dictionary.heroTitle, tours: dictionary.tours, blog: `${dictionary.tours} · Blog`, destination: `${getDestination(path[1])?.name || "Red Sea"} · ${dictionary.tours}`, booking: dictionary.bookingTitle, "booking/confirmation": confirmationTitle, checkout: dictionary.checkoutTitle, cart: dictionary.bookingTitle, transfers: transferCopy[locale].title, "privacy-policy": dictionary.privacyTitle, "terms-conditions": dictionary.termsTitle, about: `${dictionary.about} Daily Red Sea`, contact: dictionary.contact, "become-a-partner": locale === "ar" ? "كن شريكاً معنا" : "Become a partner", faq: `${dictionary.tours} FAQ`, referrals: referralTitle, "hurghada/fair-prices": fairPriceCopy[locale].metaTitle };
+  const descriptions: Record<string, string> = { "your-guide": freeGuideUi[locale].metaDescription, "your-guide-destination": freeGuideUi[locale].metaDescription, home: dictionary.siteDescription, tours: dictionary.siteDescription, blog: dictionary.siteDescription, destination: dictionary.siteDescription, booking: dictionary.bookingText, "booking/confirmation": dictionary.bookingText, checkout: dictionary.checkoutText, cart: dictionary.checkoutText, transfers: transferCopy[locale].description, "privacy-policy": dictionary.privacyText, "terms-conditions": dictionary.termsText, about: dictionary.whyText, contact: dictionary.bookingText, "become-a-partner": locale === "ar" ? "قدّم طلب شراكة مع Daily Red Sea لخدمات القوارب والانتقالات والغوص والأنشطة." : "Apply to work with Daily Red Sea as a boat, transfer, diving or activity provider.", faq: dictionary.siteDescription, referrals: referralDescription, "hurghada/fair-prices": fairPriceCopy[locale].metaDescription };
   const destinationCopy = kind === "destination" ? destinationCopyByLocale[path[1] as DestinationSlug]?.[locale] : undefined;
   const categoryDestination = category ? getDestination(path[0]) : undefined;
   const categoryDestinationName = locale === "ar" && categoryDestination?.slug === "jeddah" ? "جدة" : locale === "it" && categoryDestination?.slug === "jeddah" ? "Gedda" : categoryDestination?.name || "Hurghada";
@@ -126,14 +127,16 @@ export async function generateMetadata({ params }: LocalizedPageProps): Promise<
             : `Compare ${categoryLabels[locale][category.slug]} in ${categoryDestinationName} with clear prices, schedules, meeting details and local booking support.`
           : destinationCopy?.description || descriptions[kind || "home"];
   const pathname = `/${path.join("/")}`.replace(/\/$/, "");
-  const canonical = blogPost ? blogPath(blogPost.slug, locale) : localePath(locale, pathname);
+  // The partner page is written in English and Arabic only; other locales render English.
+  const partnerPage = kind === "become-a-partner";
+  const canonical = partnerPage ? localePath(locale === "ar" ? "ar" : "en", pathname) : blogPost ? blogPath(blogPost.slug, locale) : localePath(locale, pathname);
   const normalizedTitle = normalizeMetaTitle(title, locale);
   const normalizedDescription = normalizeMetaDescription(description, localizedDefaultDescriptions[locale], locale);
   const socialImage = absoluteUrl(tour?.image || blogPost?.heroImage || (destinationCopy ? getDestination(path[1])?.seo.ogImage : undefined) || defaultSocialImage);
   return {
     title: normalizedTitle,
     description: normalizedDescription,
-    alternates: { canonical, languages: blogPost ? blogLanguageAlternates(blogPost.slug) : { ...languageAlternates(pathname), "x-default": localePath("en", pathname) } },
+    alternates: { canonical, languages: partnerPage ? { en: pathname, ar: localePath("ar", pathname), "x-default": pathname } : blogPost ? blogLanguageAlternates(blogPost.slug) : { ...languageAlternates(pathname), "x-default": localePath("en", pathname) } },
     robots: tour?.listingStatus === "paused"
       ? { index: false, follow: true }
       : kind === "booking" || kind === "booking/confirmation" || kind === "checkout" || kind === "cart" || kind === "referrals"
@@ -181,6 +184,7 @@ export default async function LocalizedPage({ params }: LocalizedPageProps) {
   if (kind === "cart") return <CartPage />;
   if (kind === "referrals") return <ReferralDashboard locale={locale} />;
   if (kind === "about") return <AboutPage locale={locale} />;
+  if (kind === "become-a-partner") return <PartnerPage arabic={locale === "ar"} />;
   if (kind === "contact") return <ContactPage locale={locale} />;
   if (kind === "faq") return <FaqPage locale={locale} />;
   if (kind === "hurghada/fair-prices") return <FairPriceIndex locale={locale} />;

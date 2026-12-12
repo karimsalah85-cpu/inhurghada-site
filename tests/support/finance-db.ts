@@ -23,6 +23,8 @@ export async function createFinanceDatabase(options: { beforeMigration?: string 
     if(options.beforeMigration && file >= options.beforeMigration) continue;
     await db.exec(readFileSync(new URL(file, migrations), "utf8"));
   }
+  // Rollout switches are production configuration; each synthetic database starts OFF.
+  await db.exec("update public.site_settings set value='false'::jsonb where key='marketplace_enabled'");
   await db.query("insert into auth.users(id, email) values ($1, $2)", [owner.uid, owner.email]);
   await db.query("insert into public.admin_profiles(id, email, role, active) values ($1, $2, 'owner', true)", [owner.uid, owner.email]);
   return db;

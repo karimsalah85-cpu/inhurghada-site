@@ -14,7 +14,7 @@ describe("public route guard", () => {
 
   it("keeps the localized route contract intact for every supported locale", () => {
     const locales = ["en", "ar", "de", "ru", "pl", "zh", "it"];
-    const validPaths = ["", "/about", "/contact", "/faq", "/transfers", "/hurghada/excursions", "/tours/orange-bay"];
+    const validPaths = ["", "/about", "/become-a-partner", "/contact", "/faq", "/transfers", "/hurghada/excursions", "/tours/orange-bay"];
     for (const locale of locales) {
       for (const path of validPaths) {
         expect(isKnownApplicationPath(`/${locale}${path}`), `/${locale}${path}`).toBe(true);

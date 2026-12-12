@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {resolve} from 'node:path';
 import {chromium,type Browser,type BrowserContext,type Page} from 'playwright';
 import {marketplaceTestServer,type MarketplaceTestServer} from './marketplace-server';
+import {publicInterfaceCopy} from '../../lib/public-interface-i18n';
 import {createSupplier,owner} from '../support/finance-db';
 let backend:MarketplaceTestServer,app:ChildProcess,browser:Browser,admin:BrowserContext;
 const base='http://localhost:18791';let output='';
@@ -121,4 +122,19 @@ it('admin shares onboarding and assists one supplier without changing their admi
  expect((await backend.db.query('select * from public.supplier_users where user_id=$1',[owner.uid])).rows).toHaveLength(0);
  const events=(await backend.db.query<{actor:string}>('select actor from public.supplier_audit_events where supplier_id=$1 and action like \'admin_support%\'',[supplier])).rows;expect(events.length).toBeGreaterThan(3);expect(events.every(e=>e.actor===owner.uid)).toBe(true);
  await page.close();
+},120000);
+
+for(const language of ['en','ar'] as const)it(`public footer to reviewed partner invitation (${language})`,async()=>{
+ const ar=language==='ar',label=(en:string,arabic:string)=>ar?arabic:en;const context=await browser.newContext({viewport:{width:390,height:844}});const page=await context.newPage();
+ await page.goto(base+(ar?'/ar':'/'));await page.waitForLoadState('networkidle');const reject=page.getByRole('button',{name:publicInterfaceCopy[language].reject,exact:true});if(await reject.isVisible())await reject.click();
+ await page.locator('footer').getByRole('link',{name:label('Become a partner','كن شريكاً معنا'),exact:true}).click();await page.waitForURL('**/become-a-partner');
+ const main=page.locator('#main-content');await main.getByLabel(label('Business name','اسم الشركة'),{exact:true}).fill('Synthetic public partner '+language);await main.getByLabel(label('Your name','اسمك'),{exact:true}).fill('Synthetic applicant');await main.getByLabel(label('Business email','البريد الإلكتروني للعمل'),{exact:true}).fill(`public-partner-${language}@example.test`);await main.getByLabel(label('Phone / WhatsApp with country code','الهاتف أو واتساب مع رمز الدولة'),{exact:true}).fill('+12025550123');await main.getByLabel(label('Where do you operate?','أين تقدم خدماتك؟'),{exact:true}).fill('Synthetic harbour');
+ await main.locator('input[name="consent"]').check();for(const width of [320,390]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}await main.locator('h1').click();await page.screenshot({path:`output/playwright/partner-application-${language}-390.png`,fullPage:true});
+ const [submitted]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/partner-applications')),main.getByRole('button',{name:label('Apply to become a partner','تقديم طلب الشراكة'),exact:true}).click()]);expect(submitted.status(),submitted.status()===200?'OK':await submitted.text()).toBe(200);await main.getByRole('heading',{name:label('Application received','تم استلام الطلب'),exact:true}).waitFor();
+ console.log('PARTNER E2E',language,'received');
+ const application=(await backend.db.query<{id:string}>('select id from public.partner_applications where email=$1',[`public-partner-${language}@example.test`])).rows[0];expect(application).toBeTruthy();
+ console.log('PARTNER E2E',language,'stored');const adminPage=await admin.newPage();console.log('PARTNER E2E',language,'admin page created');await adminPage.goto(base+'/admin/marketplace');await adminPage.waitForLoadState('networkidle');const adminReject=adminPage.getByRole('button',{name:publicInterfaceCopy.en.reject,exact:true});if(await adminReject.isVisible())await adminReject.click();
+ const card=adminPage.locator('#main-content article').filter({has:adminPage.getByRole('heading',{name:'Synthetic public partner '+language+' · pending',exact:true})});await Promise.all([adminPage.waitForEvent('load'),card.getByRole('button',{name:'Approve & prepare supplier account',exact:true}).click()]);
+ const approved=adminPage.locator('#main-content article').filter({has:adminPage.getByRole('heading',{name:'Synthetic public partner '+language+' · approved',exact:true})});await approved.getByRole('button',{name:'Create onboarding link for this applicant',exact:true}).click();await adminPage.getByRole('complementary',{name:'Supplier onboarding link',exact:true}).waitFor();
+ expect((await backend.db.query('select * from public.supplier_invitations where recipient=$1',[`public-partner-${language}@example.test`])).rows).toHaveLength(1);expect((await backend.db.query('select * from auth.users where email=$1',[`public-partner-${language}@example.test`])).rows).toHaveLength(0);await context.close();await adminPage.close();
 },120000);

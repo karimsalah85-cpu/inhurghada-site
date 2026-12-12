@@ -2,7 +2,7 @@ import { isLocale } from "@/lib/i18n";
 import { localePath, type Locale } from "@/lib/i18n";
 
 const publicRouteRoots = new Set([
-  "about", "admin", "api", "blog", "booking", "cart", "checkout", "contact",
+  "about", "become-a-partner", "admin", "api", "blog", "booking", "cart", "checkout", "contact",
   "destinations", "faq", "hurghada", "jeddah", "marsa-alam", "privacy-policy", "referrals", "reviews",
   "supplier", "terms-conditions", "ticket", "tours", "transfers", "waiver", "your-guide",
 ]);
@@ -40,6 +40,7 @@ export function isKnownApplicationPath(pathname: string) {
   if (!publicRouteRoots.has(parts[0])) return false;
   // There are no dynamic routes below the transfer hub. Reject unknown nested
   // paths before App Router streaming can turn notFound() into an HTTP 200.
+  if (parts[0] === "become-a-partner") return parts.length === 1;
   if (parts[0] === "transfers") return parts.length === 1;
   // Signed trip tickets live only at /ticket/<token>, without a locale prefix.
   if (parts[0] === "ticket") return !hasLocalePrefix && parts.length === 2;

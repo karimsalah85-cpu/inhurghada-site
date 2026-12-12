@@ -84,5 +84,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
     alternates: { languages: Object.fromEntries([...Object.entries(languageAlternates("/hurghada/fair-prices")).map(([language, path]) => [language, `${siteUrl}${path}`]), ["x-default", `${siteUrl}/hurghada/fair-prices`]]) },
   }));
-  return [...localizedEntries, ...editorialEntries, ...fairPriceEntries, ...blogEntries];
+  // Only English and Arabic versions of the partner page exist.
+  const partnerEntries: MetadataRoute.Sitemap = (["en", "ar"] as const).map((locale) => ({
+    url: `${siteUrl}${localePath(locale, "/become-a-partner")}`,
+    changeFrequency: "monthly" as const,
+    priority: 0.5,
+    alternates: { languages: { en: `${siteUrl}/become-a-partner`, ar: `${siteUrl}${localePath("ar", "/become-a-partner")}`, "x-default": `${siteUrl}/become-a-partner` } },
+  }));
+  return [...localizedEntries, ...partnerEntries, ...editorialEntries, ...fairPriceEntries, ...blogEntries];
 }

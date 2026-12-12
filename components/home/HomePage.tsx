@@ -680,6 +680,7 @@ text-ocean
               <Link className="block hover:text-white" href={localePath(language, "/privacy-policy")}>{tr("Privacy Policy","Datenschutz","Политика конфиденциальности","سياسة الخصوصية","Polityka prywatności","隐私政策")}</Link>
               <Link className="block hover:text-white" href={localePath(language, "/terms-conditions")}>{tr("Terms & Conditions","Allgemeine Geschäftsbedingungen","Условия использования","الشروط والأحكام","Regulamin","条款与条件")}</Link>
               <Link className="block hover:text-white" href={localePath(language, "/contact")}>{tr("Contact us","Kontakt","Связаться с нами")}</Link>
+              <Link className="flex min-h-11 items-center font-semibold text-white hover:underline" href={language === "ar" ? "/ar/become-a-partner" : "/become-a-partner"}>{({en:"Become a partner",ar:"كن شريكاً معنا",de:"Partner werden",ru:"Стать партнёром",pl:"Zostań partnerem",zh:"成为合作伙伴",it:"Diventa partner"})[language]}</Link>
               <Link className="block hover:text-white" href="/blog">{language === "de" ? "Blog" : language === "ru" ? "Блог" : language === "ar" ? "المدونة" : language === "pl" ? "Poradnik" : language === "zh" ? "旅游指南" : "Blog"}</Link>
             </div>
           </div>
