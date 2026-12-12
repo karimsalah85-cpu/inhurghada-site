@@ -1,7 +1,9 @@
+import { marketplaceEnabled } from "@/lib/marketplace";
+import { issueSupplierRequestToken, revokeSupplierRequestTokens } from "@/lib/supplier-request-token";
 import { NextRequest } from "next/server";
 import { getAdminAuthorization } from "@/lib/admin-permission";
 import { hasValidRequestOrigin } from "@/lib/request-origin";
-import { buildSupplierBookingDetails, type MessageKind } from "@/lib/supplier-dispatch";
+import { type MessageKind } from "@/lib/supplier-dispatch";
 import { firstIssue, isMissingTable, isUuid, loadPresentedRequests, noStoreJson, requestActionSchema } from "@/lib/supplier-dispatch-admin";
 import {
   deliverToSupplier, loadBookingForSupplier, recordEvent, supplierColumns,
@@ -14,6 +16,7 @@ export const runtime = "nodejs";
 /** Admin actions on one supplier request: resend, cancel, record a phone answer, or record a payment. */
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (!hasValidRequestOrigin(request)) return noStoreJson({ error: "Invalid origin." }, 403);
+  if (!(await marketplaceEnabled())) return noStoreJson({error:"Not found"},404);
   const { id } = await context.params;
   if (!isUuid(id)) return noStoreJson({ error: "Invalid request identifier." }, 400);
   const parsed = requestActionSchema.safeParse(await request.json().catch(() => null));
@@ -51,17 +54,16 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   switch (input.action) {
     case "resend": {
       if (row.status === "cancelled" || row.status === "declined") return noStoreJson({ error: "This request is closed. Send a new request instead." }, 409);
+      const currentBooking = await loadBookingForSupplier(database, row.booking_id).catch(() => null);
+      if (!currentBooking) return noStoreJson({ error: "Supplier sharing unavailable for this booking. Contact operations." }, 409);
       event = "resent";
       messageKind = input.kind;
       patch = { last_sent_at: now };
       if (input.refresh_details || input.kind === "update") {
         const booking = await loadBookingForSupplier(database, row.booking_id).catch(() => null);
         if (!booking) return noStoreJson({ error: "Booking not found." }, 404);
-        const includeGuestPrice = input.include_guest_price ?? Boolean(row.details?.guestPayment);
-        // Keep sharing medical details only if they were shared when the request was first sent.
-        const previouslyShared = Array.isArray(row.details?.requirements) && row.details.requirements.some((entry: unknown) => Array.isArray(entry) && entry[0] === "Medical" && !String(entry[1]).startsWith("Yes — ask the Daily Red Sea office"));
-        const includeMedical = input.include_medical ?? previouslyShared;
-        patch.details = buildSupplierBookingDetails(booking, { includeGuestPrice, includeMedical });
+        if(booking.trip==="Multi Trip") return noStoreJson({error:"Multi-trip supplier dispatch requires leg-scoped requests. Contact operations."},409);
+        patch.details = booking;
       }
       // An update asks the supplier to confirm again.
       if (input.kind === "update") Object.assign(patch, { status: "sent", responded_at: null, responded_by: null });
@@ -101,7 +103,9 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   }
   if (!updated) return noStoreJson({ error: "This request just changed (maybe the supplier answered). Refresh and try again." }, 409);
   await recordEvent(database, id, event, actor, note, metadata);
+  if(input.action==="cancel") await revokeSupplierRequestTokens(database,id);
+  const link=messageKind && messageKind!=="cancelled" ? await issueSupplierRequestToken(database,id) : null;
   let delivery: DeliveryResult[] = [];
-  if (messageKind && channelsOf.length) delivery = await deliverToSupplier(database, updated as SupplierRequestRow, contact, messageKind, channelsOf);
-  return noStoreJson({ delivery, requests: await loadPresentedRequests(database, row.booking_id) });
+  if (messageKind && channelsOf.length) delivery = await deliverToSupplier(database, updated as SupplierRequestRow, contact, messageKind, channelsOf,link ?? undefined);
+  return noStoreJson({ delivery, requests: await loadPresentedRequests(database, row.booking_id,link?{[id]:link}:{}) });
 }

@@ -28,6 +28,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   return new NextResponse(new Uint8Array(attachment.content), {
     headers: {
       "Content-Type": "application/pdf",
+      "X-Document-Audience":"guest-only-do-not-forward-to-suppliers",
       "Content-Disposition": `attachment; filename="${attachment.filename}"`,
       "Cache-Control": "private, no-store",
     },

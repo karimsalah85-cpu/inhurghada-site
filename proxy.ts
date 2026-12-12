@@ -1,3 +1,6 @@
+import { loadSupplierShare } from "@/lib/supplier-data/legacy";
+import { supplierShareCookie } from "@/lib/supplier-request-token";
+import { marketplaceEnabled } from "@/lib/marketplace";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { updateSession } from "@/utils/supabase/proxy";
 import { canonicalAliasTarget, isKnownApplicationPath, isStaticAssetPath } from "@/lib/public-routes";
@@ -21,6 +24,19 @@ function isCountableNavigation(request: NextRequest, pathname: string) {
 
 export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const pathname = request.nextUrl.pathname;
+  // Stop before redirects, hit counting, analytics or supplier code can run.
+  if(pathname==="/supplier" || pathname.startsWith("/supplier/") || pathname.startsWith("/api/supplier-requests/")) {
+    if(!(await marketplaceEnabled())) return notFoundResponse();
+    if(pathname==="/supplier/request") {
+      const token=request.cookies.get(supplierShareCookie)?.value;
+      if(!token || !(await loadSupplierShare(token))) return notFoundResponse();
+    }
+    const response=await updateSession(request);
+    response.headers.set("Referrer-Policy","no-referrer");
+    response.headers.set("X-Robots-Tag","noindex");
+    response.headers.set("Cache-Control","private, no-store");
+    return response;
+  }
   // Real static assets and framework metadata routes: serve as-is, skipping the
   // redirect lookup, auth-cookie refresh and soft-404 guard below.
   if (isStaticAssetPath(pathname)) return NextResponse.next();
@@ -45,7 +61,7 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
 function notFoundResponse() {
   return new NextResponse(
     "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"robots\" content=\"noindex\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Page not found | Daily Red Sea</title></head><body><main><h1>Page not found</h1><p>The requested Daily Red Sea page does not exist.</p><p><a href=\"/\">Return to the homepage</a></p></main></body></html>",
-    { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex" } },
+    { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer", "Cache-Control": "private, no-store" } },
   );
 }
 

@@ -1640,7 +1640,7 @@ export default function AdminDashboard({
                           <a
                             href={`/api/admin/bookings/${booking.id}/status-pdf`}
                             aria-label={`Download customer status PDF ${booking.reference}`}
-                            title="Download customer status PDF"
+                            title="Guest-only PDF — do not forward to suppliers"
                             className="rounded-lg p-2 text-slate-500 hover:bg-cyan-50 hover:text-cyan-700"
                           >
                             <FileText size={17} />
@@ -1819,7 +1819,7 @@ export default function AdminDashboard({
                       href={`/api/admin/bookings/${booking.id}/status-pdf`}
                       className="inline-flex items-center gap-2 text-xs font-bold text-cyan-700"
                     >
-                      <FileText size={14} /> Customer PDF
+                      <FileText size={14} /> Guest-only PDF
                     </a>
                     <a
                       href={singleReport(booking.id, "pdf")}

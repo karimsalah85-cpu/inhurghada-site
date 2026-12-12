@@ -115,8 +115,9 @@ describe("finance read routes", () => {
     expect(mocks.from).not.toHaveBeenCalled();
   });
 
-  it("rejects invalid statement ranges", async () => {
+  it("pauses supplier statement exports before loading financial data", async () => {
     const response = await getStatement(request(`/api/admin/finance/suppliers/${supplierId}/statement?from=2026-10-10&to=2026-10-01`, "GET"), context(supplierId));
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(410);
+    expect(mocks.from).not.toHaveBeenCalled();
   });
 });

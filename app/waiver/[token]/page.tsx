@@ -79,7 +79,6 @@ export default async function WaiverPage({ params, searchParams }: { params: Pro
           <div className="col-span-2">
             <dt className="text-xs text-muted">Signatures</dt>
             <dd className="font-semibold text-ink">{Math.min(signedCount, booking.needed)} of {booking.needed} signed</dd>
-            {signedCount ? <dd className="mt-1 text-muted">{booking.signed.map((row) => row.participantName).join(", ")}</dd> : null}
           </div>
         </dl>
 

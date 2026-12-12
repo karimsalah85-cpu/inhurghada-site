@@ -1,0 +1,2 @@
+import type { SupplierBookingView } from "@/lib/supplier-booking-view";
+export const supplierView:SupplierBookingView={version:2,reference:"SYN-REF",guestName:"Example P.",adults:2,children:1,pickup:"Synthetic Hotel",zone:"Synthetic Zone",pickupTime:"08:00",specialNeeds:{nonSwimmers:1,certification:"open_water",medicalAssistance:true,dietaryAssistance:true},trip:"Synthetic Trip",date:"2026-12-20",status:"confirmed",ops_note_for_supplier:"Use the accessible entrance"};

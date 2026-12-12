@@ -4,12 +4,11 @@ import { customerEmailSender, sendBookingEmail, sendWhatsAppMessage } from "@/li
 import { buildOfficeNoticeEmail } from "@/lib/email/messages";
 import {
   buildSupplierEmail, buildSupplierMessage, formatTripDate, whatsappDigits,
-  type MessageKind, type PaymentStatus, type RequestStatus, type SupplierBookingDetails, type SupplierBookingRow,
+  type MessageKind, type PaymentStatus, type RequestStatus, type SupplierBookingDetails,
 } from "@/lib/supplier-dispatch";
-import { supplierRequestUrl } from "@/lib/supplier-request-token";
-
-export const bookingColumnsForSupplier =
-  "id,reference,type,customer_name,phone,tour_name,date,start_time,guests,adults,youth,infants,hotel,notes,amount,currency,payment_status,status,pricing_snapshot,transfer_details";
+import { issueSupplierRequestToken } from "@/lib/supplier-request-token";
+import { readSupplierBookingView } from "@/lib/supplier-booking-view";
+import { marketplaceEnabled } from "@/lib/marketplace";
 
 export const supplierColumns = "id,name,type,contact_name,phone,whatsapp,email,active,default_currency,payment_method";
 
@@ -31,29 +30,13 @@ export type Channel = "whatsapp" | "email";
 export type DeliveryResult = { channel: Channel; success: boolean; reason?: string };
 
 export async function loadBookingForSupplier(database: SupabaseClient, bookingId: string) {
-  let { data, error } = await database.from("bookings").select(`${bookingColumnsForSupplier},guest_requirements`).eq("id", bookingId).maybeSingle();
-  // guest_requirements arrives with the 20261001065646 migration; the code may deploy first.
-  if (error && ["42703", "PGRST204"].includes(error.code || "")) ({ data, error } = await database.from("bookings").select(bookingColumnsForSupplier).eq("id", bookingId).maybeSingle());
-  if (error) throw error;
-  return data as (SupplierBookingRow & { id: string }) | null;
+  const {data,error}=await database.rpc("supplier_booking_view",{p_booking_id:bookingId});
+  if(error) throw new Error("Supplier sharing unavailable");
+  return data ? readSupplierBookingView(data) : null;
 }
 
-export function amountDueOf(request: Pick<SupplierRequestRow, "amount_due" | "amount_due_currency">) {
-  return request.amount_due == null || !request.amount_due_currency ? null : { amount: Number(request.amount_due), currency: request.amount_due_currency };
-}
-
-export function messageInputFor(request: SupplierRequestRow, supplier: Pick<SupplierContact, "name" | "contact_name">, kind: MessageKind) {
-  return {
-    kind,
-    supplierName: supplier.contact_name || supplier.name,
-    details: request.details,
-    link: supplierRequestUrl(request.id),
-    adminNote: kind === "payment_sent" ? request.payment_note : request.admin_note,
-    amountDue: amountDueOf(request),
-    payment: request.payment_status !== "none" && request.payment_amount != null && request.payment_currency
-      ? { amount: Number(request.payment_amount), currency: request.payment_currency, method: request.payment_method, reference: request.payment_reference }
-      : null,
-  };
+export function messageInputFor(request: SupplierRequestRow, supplier: Pick<SupplierContact,"name"|"contact_name">, kind:MessageKind, link:string) {
+  return {kind,supplierName:supplier.contact_name || supplier.name,details:readSupplierBookingView(request.details),link};
 }
 
 /** A wa.me link with the message pre-filled, so the admin can always send from their own WhatsApp. */
@@ -90,8 +73,11 @@ function reasonOf(result: { success: boolean; reason?: string; status?: number; 
 }
 
 /** Sends one message kind to the supplier on each requested channel and logs failures on the timeline. */
-export async function deliverToSupplier(database: SupabaseClient, request: SupplierRequestRow, supplier: SupplierContact, kind: MessageKind, channels: Channel[]): Promise<DeliveryResult[]> {
-  const input = messageInputFor(request, supplier, kind);
+export async function deliverToSupplier(database: SupabaseClient, request: SupplierRequestRow, supplier: SupplierContact, kind: MessageKind, channels: Channel[], shareUrl?:string): Promise<DeliveryResult[]> {
+  if (!(await marketplaceEnabled(database))) return channels.map(channel=>({channel,success:false,reason:"sharing-disabled"}));
+  if (!(await loadBookingForSupplier(database, request.booking_id))) return channels.map(channel=>({channel,success:false,reason:"unsupported-booking"}));
+  const link=kind==="cancelled" ? "" : shareUrl ?? await issueSupplierRequestToken(database,request.id);
+  const input = messageInputFor(request, supplier, kind, link);
   const results: DeliveryResult[] = [];
   for (const channel of channels) {
     let result: DeliveryResult;
@@ -100,8 +86,8 @@ export async function deliverToSupplier(database: SupabaseClient, request: Suppl
         const to = whatsappDigits(supplier.whatsapp) || whatsappDigits(supplier.phone);
         if (!to) result = { channel, success: false, reason: "no-whatsapp-number" };
         else {
-          const trip = request.details.trips[0];
-          const summary = `${kind === "cancelled" ? "CANCELLED: " : kind === "payment_sent" ? "Payment sent for " : ""}${request.details.reference} · ${trip?.name || "Booking"} · ${formatTripDate(trip?.date ?? null)}`;
+          const trip = request.details;
+          const summary = `${kind === "cancelled" ? "CANCELLED: " : kind === "payment_sent" ? "Payment sent for " : ""}${request.details.reference} · ${trip?.trip || "Booking"} · ${formatTripDate(trip?.date ?? null)}`;
           const sent = await sendSupplierWhatsApp(to, buildSupplierMessage(input), { "1": input.supplierName, "2": summary, "3": input.link });
           result = { channel, success: sent.success, reason: reasonOf(sent) };
         }
@@ -109,7 +95,7 @@ export async function deliverToSupplier(database: SupabaseClient, request: Suppl
         if (!supplier.email) result = { channel, success: false, reason: "no-email-address" };
         else {
           const email = buildSupplierEmail(input);
-          const sent = await sendBookingEmail(supplier.email, email.subject, email.html);
+          const sent = await sendBookingEmail(supplier.email, email.subject, email.html,undefined,{bcc:false});
           result = { channel, success: sent.success, reason: reasonOf(sent) };
         }
       }

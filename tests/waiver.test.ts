@@ -5,7 +5,7 @@ import { isKnownApplicationPath } from "@/lib/public-routes";
 import { requiresWaiver, validateWaiverSubmission, waiverSignaturesNeeded, waiverStatusLabel, waiverWhatsAppText } from "@/lib/waiver";
 import { WAIVER_IS_TEMPLATE, WAIVER_VERSION, getWaiverContent, waiverTemplateNotice } from "@/lib/waiver-content";
 import { createWaiverToken, hashIp, verifyWaiverToken, waiverExpiry, waiverUrl } from "@/lib/waiver-token";
-import { createSupplierRequestToken } from "@/lib/supplier-request-token";
+
 import { createTicketToken } from "@/lib/ticket-token";
 
 const content = getWaiverContent("en");
@@ -76,7 +76,7 @@ describe("waiver tokens", () => {
 
   it("cannot be confused with ticket or supplier links", () => {
     expect(verifyWaiverToken(createTicketToken("DRS-ABC123", 0), now)).toBeNull();
-    expect(verifyWaiverToken(createSupplierRequestToken("0f8fad5b-d9cb-469f-a165-70867728950e"), now)).toBeNull();
+    expect(verifyWaiverToken("ss1_"+"A".repeat(43), now)).toBeNull();
   });
 
   it("builds a public URL without guest data", () => {

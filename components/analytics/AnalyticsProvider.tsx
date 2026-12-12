@@ -15,11 +15,13 @@ const adsId = process.env.NEXT_PUBLIC_GOOGLE_ADS_CONVERSION_ID;
 
 export default function AnalyticsProvider() {
   const pathname = usePathname();
+  const privateRoute = ["/supplier", "/ticket", "/waiver"].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
   const [preferences, setPreferences] = useState<ConsentPreferences | null>(null);
   const isInitialPath = useRef(true);
   const hasConfiguredAfterConsent = useRef(false);
 
   useEffect(() => {
+    if(privateRoute) return;
     let stored: ConsentPreferences | null = null;
     try { stored = JSON.parse(localStorage.getItem(consentStorageKey) || "null"); } catch { stored = null; }
     captureLandingAttribution(stored);
@@ -28,9 +30,10 @@ export default function AnalyticsProvider() {
     if (hadReferral) trackEvent("referral_link_opened");
     const timeout = window.setTimeout(() => setPreferences(stored), 0);
     return () => window.clearTimeout(timeout);
-  }, []);
+  }, [privateRoute]);
 
   useEffect(() => {
+    if(privateRoute) return;
     if (isInitialPath.current) {
       isInitialPath.current = false;
       return;
@@ -39,10 +42,10 @@ export default function AnalyticsProvider() {
       page_path: `${pathname}${window.location.search}`,
       page_location: window.location.href,
     });
-  }, [pathname]);
+  }, [pathname,privateRoute]);
 
   useEffect(() => {
-    if (!preferences) return;
+    if (privateRoute || !preferences) return;
     captureLandingAttribution(preferences);
     updateGoogleConsent(preferences);
     if (preferences.analytics && gaId && !hasConfiguredAfterConsent.current) {
@@ -55,13 +58,14 @@ export default function AnalyticsProvider() {
     if (preferences.analytics && gtmId) {
       window.dataLayer?.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
     }
-  }, [preferences, pathname]);
+  }, [preferences, pathname,privateRoute]);
 
   function save(next: ConsentPreferences) {
     localStorage.setItem(consentStorageKey, JSON.stringify(next));
     setPreferences(next);
   }
 
+  if(privateRoute) return null;
   const googleTagId = gaId || adsId;
   return <>
     {googleTagId ? <Script id="google-consent-default" strategy="afterInteractive">{`window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag("consent","default",{"ad_storage":"denied","ad_user_data":"denied","ad_personalization":"denied","analytics_storage":"denied","wait_for_update":500});window.gtag("js",new Date());${gaId ? `window.gtag("config","${gaId}");` : ""}${adsId ? `window.gtag("config","${adsId}");` : ""}`}</Script> : null}

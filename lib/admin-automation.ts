@@ -171,6 +171,12 @@ export async function runAdminAutomation() {
     const template = typedTemplates.find((entry) => entry.id === item.template_id);
     const booking = [...((pickupBookings || []) as Booking[]), ...((reviewBookings || []) as Booking[])].find((entry) => entry.id === item.booking_id);
     if (!template || !booking) continue;
+    const expected=template.channel==="email" ? booking.customer_email?.trim().toLowerCase() : booking.phone?.replace(/\D/g,"");
+    const actual=template.channel==="email" ? item.recipient.trim().toLowerCase() : item.recipient.replace(/\D/g,"");
+    if(!expected || actual!==expected) {
+      await supabase.from("communication_queue").update({status:"failed",last_error:"Recipient does not match booking contact"}).eq("id",item.id);
+      failed++; continue;
+    }
     if (template.event_key === "review_request" && completionBookingIds.has(booking.id)) continue;
     await supabase.from("communication_queue").update({ status: "processing", attempts: item.attempts + 1 }).eq("id", item.id).eq("status", "pending");
     const body = render(template.body, booking);
