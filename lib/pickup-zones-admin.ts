@@ -19,7 +19,7 @@ export async function pickupZonesAccess(request: NextRequest, { write }: { write
   if (write && process.env.VERCEL_ENV === "preview") return { ok: false, response: json({ error: "Administration changes are disabled in this preview until an isolated test database is configured." }, 503) };
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user || !isAuthorizedAdmin(user)) return { ok: false, response: json({ error: "Unauthorized" }, 401) };
+  if (!user || !(await isAuthorizedAdmin(supabase, user))) return { ok: false, response: json({ error: "Unauthorized" }, 401) };
   if (!(await hasLivePermission(supabase, user, "operations"))) return { ok: false, response: json({ error: "Your role cannot manage hotels and pickup times." }, 403) };
   return { ok: true, supabase, user };
 }

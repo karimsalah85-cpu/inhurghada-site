@@ -14,7 +14,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   if (!uuidPattern.test(id)) return json({ error: "Invalid booking identifier." }, 400);
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!isAuthorizedAdmin(user)) return json({ error: "Unauthorized." }, 401);
+  if (!(await isAuthorizedAdmin(supabase, user))) return json({ error: "Unauthorized." }, 401);
 
   const { data: booking, error } = await supabase
     .from("bookings")

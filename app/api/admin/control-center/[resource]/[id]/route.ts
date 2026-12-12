@@ -18,7 +18,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ r
   if (previewMutationBlocked()) return NextResponse.json({ error: "Administration changes are disabled in this preview until an isolated test database is configured." }, { status: 503 });
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!isAuthorizedAdmin(user)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await isAuthorizedAdmin(supabase, user))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { resource, id } = await context.params;
   if (!Object.hasOwn(tables, resource)) return NextResponse.json({ error: "Unknown resource." }, { status: 400 });
   if (resource === "settings" && id === "currency_rates") return NextResponse.json({ error: "Currency rates are managed automatically." }, { status: 404 });
@@ -90,7 +90,7 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   if (previewMutationBlocked()) return NextResponse.json({ error: "Administration changes are disabled in this preview until an isolated test database is configured." }, { status: 503 });
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!isAuthorizedAdmin(user)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await isAuthorizedAdmin(supabase, user))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { resource, id } = await context.params;
   if (!Object.hasOwn(tables, resource)) return NextResponse.json({ error: "Unknown resource." }, { status: 400 });
   if (resource === "settings" && id === "currency_rates") return NextResponse.json({ error: "Currency rates are managed automatically." }, { status: 404 });

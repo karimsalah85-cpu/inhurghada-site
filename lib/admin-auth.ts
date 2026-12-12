@@ -1,19 +1,36 @@
-type AuthUser = {
-  email?: string | null;
-  app_metadata?: Record<string, unknown> | null;
-};
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+type AuthUser = { id: string };
 
 export const adminRoles = ["owner", "manager", "sales", "finance", "operations", "content_editor", "operator"] as const;
 export type AdminRole = typeof adminRoles[number];
+export type AdminProfile = { id: string; role: AdminRole; active: boolean };
 
-export const configuredAdminEmail = () => (process.env.ADMIN_EMAIL || "info@dailyredsea.com").trim().toLowerCase();
-
-export function isAuthorizedAdmin(user: AuthUser | null | undefined) {
-  const role = user?.app_metadata?.admin_role;
-  return Boolean(user?.email && (user.email.trim().toLowerCase() === configuredAdminEmail() || adminRoles.includes(role as AdminRole)));
+/** Live database membership is the only authority. Email and JWT metadata grant nothing. */
+export async function getActiveAdminProfile(supabase: SupabaseClient, user: AuthUser | null | undefined): Promise<AdminProfile | null> {
+  if (!user?.id) return null;
+  try {
+    const { data, error } = await supabase.from("admin_profiles")
+      .select("id,role,active").eq("id", user.id).eq("active", true).maybeSingle();
+    if (error) {
+      console.error("Admin profile lookup failed", { code: error.code });
+      return null;
+    }
+    if (!data || data.id !== user.id || data.active !== true || !adminRoles.includes(data.role as AdminRole)) return null;
+    return data as AdminProfile;
+  } catch {
+    console.error("Admin profile lookup unavailable");
+    return null;
+  }
 }
 
-export function isAdminOwner(user: AuthUser | null | undefined) { return Boolean(user?.email && (user.email.trim().toLowerCase() === configuredAdminEmail() || user.app_metadata?.admin_role === "owner")); }
+export async function isAuthorizedAdmin(supabase: SupabaseClient, user: AuthUser | null | undefined) {
+  return (await getActiveAdminProfile(supabase, user)) !== null;
+}
+
+export async function isAdminOwner(supabase: SupabaseClient, user: AuthUser | null | undefined) {
+  return (await getActiveAdminProfile(supabase, user))?.role === "owner";
+}
 
 export type AdminPermission = "bookings" | "content" | "operations" | "finance" | "suppliers" | "reports" | "settings" | "staff";
 export const rolePermissions: Record<AdminRole, AdminPermission[]> = {
@@ -30,4 +47,3 @@ export const adminRoleLabels: Record<AdminRole, string> = {
   owner: "Owner", manager: "Manager", sales: "Sales", finance: "Accountant", operations: "Operations", content_editor: "Content editor", operator: "Operator",
 };
 export function permissionsForAdminRole(role: AdminRole) { return [...rolePermissions[role]]; }
-export function hasAdminPermission(user: AuthUser | null | undefined, permission: AdminPermission) { if (isAdminOwner(user)) return true; const role=user?.app_metadata?.admin_role as AdminRole|undefined; return Boolean(role&&rolePermissions[role]?.includes(permission)); }

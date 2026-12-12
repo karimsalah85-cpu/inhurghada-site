@@ -18,6 +18,11 @@ values ('10000000-0000-0000-0000-000000000001', 'en', 'Original English');
 insert into public.media_usages(asset_id, owner_type, owner_key, role, sort_order)
 values ('10000000-0000-0000-0000-000000000001', 'tour', 'synthetic-tour', 'featured', 0);
 
+insert into auth.users(id, email)
+values ('20000000-0000-4000-8000-000000000002', 'owner@example.test');
+insert into public.admin_profiles(id, email, role, active)
+values ('20000000-0000-4000-8000-000000000002', 'owner@example.test', 'owner', true);
+
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"20000000-0000-0000-0000-000000000001","email":"not-admin@example.test","role":"authenticated"}', true);
 do $$ begin
@@ -25,7 +30,7 @@ do $$ begin
   raise exception 'unauthorized media update unexpectedly succeeded';
 exception when insufficient_privilege then null; end $$;
 
-select set_config('request.jwt.claims', '{"email":"info@dailyredsea.com","role":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"20000000-0000-4000-8000-000000000002","email":"owner@example.test","role":"authenticated"}', true);
 do $$ begin
   perform public.update_media_asset_atomic('10000000-0000-0000-0000-000000000001', '{"focal_x":1.1}'::jsonb, null, null);
   raise exception 'invalid focal point unexpectedly succeeded';

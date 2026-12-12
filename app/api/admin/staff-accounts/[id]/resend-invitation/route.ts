@@ -12,7 +12,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
 
   const supabase = await createClient();
   const { data: { user: actor } } = await supabase.auth.getUser();
-  if (!isAdminOwner(actor)) return NextResponse.json({ error: "Owner access required." }, { status: 403 });
+  if (!(await isAdminOwner(supabase, actor))) return NextResponse.json({ error: "Owner access required." }, { status: 403 });
 
   const { id } = await context.params;
   const admin = createRequiredAdminClient();

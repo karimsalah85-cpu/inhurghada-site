@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/admin-permission", () => ({ hasLivePermission: mocks.permission }));
 vi.mock("@/lib/request-origin", () => ({ hasValidRequestOrigin: mocks.origin }));
-vi.mock("@/lib/admin-auth", () => ({ isAuthorizedAdmin: (user: unknown) => Boolean(user) }));
+vi.mock("@/lib/admin-auth", () => ({ isAuthorizedAdmin: async (_client: unknown, user: unknown) => Boolean(user) }));
 vi.mock("@/utils/supabase/server", () => ({
   createClient: async () => ({
     auth: { getUser: async () => ({ data: { user: { id: "u", email: "ops@example.com" } } }) },
