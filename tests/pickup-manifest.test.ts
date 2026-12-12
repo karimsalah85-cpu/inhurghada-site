@@ -1,3 +1,4 @@
+import {supplierView} from "./support/supplier-view";
 import { describe, expect, it } from "vitest";
 import { buildManifest, manifestText, whatsappLink, type ManifestBooking } from "@/lib/pickup-manifest";
 import type { PickupZoneData } from "@/lib/pickup-zones";
@@ -46,11 +47,12 @@ describe("pickup manifest", () => {
     expect(groups[0].key).toBe("unassigned");
   });
 
-  it("keeps the guest price out of shared text unless asked", () => {
+  it("shares only SQL-projected views and fails closed without one", () => {
     const [group] = buildManifest([booking({ id: "b1", start_time: "08:00:00" })], [], people);
-    expect(manifestText("2026-10-02", group)).not.toContain("Collect");
-    expect(manifestText("2026-10-02", group, { includeCash: true })).toContain("Collect: 60.00 USD");
-    expect(manifestText("2026-10-02", group)).toContain("08:00 · Steigenberger");
+    expect(()=>manifestText("2026-10-02",group)).toThrow();
+    group.stops[0].supplierView=supplierView;
+    expect(manifestText("2026-10-02",group)).not.toContain("60.00");
+    expect(manifestText("2026-10-02",group)).toContain("Example P.");
   });
 
   describe("zone pickup times", () => {
@@ -85,9 +87,10 @@ describe("pickup manifest", () => {
       expect(group.stops[0]).toMatchObject({ time: "09:00", timeSource: "booking", zone: null });
     });
 
-    it("shows the zone in shared text", () => {
+    it("uses only the projected zone in shared text", () => {
       const [group] = buildManifest([booking({ id: "b1", hotel: "Baron Palace Sahl Hasheesh" })], [], people, zoneData);
-      expect(manifestText("2026-10-02", group)).toContain("07:15 · Baron Palace Sahl Hasheesh (Sahl Hasheesh)");
+      group.stops[0].supplierView=supplierView;
+      expect(manifestText("2026-10-02", group)).toContain("Synthetic Zone");
     });
   });
 
@@ -105,6 +108,6 @@ describe("pickup manifest", () => {
     expect(group.stops.find((stop) => stop.bookingId === "b1")?.notes).toBe("1 non-swimmer · Diet: Veg · OW cert · Birthday · Wheelchair");
     expect(group.stops.find((stop) => stop.bookingId === "b2")?.notes).toBe("");
     expect(group.stops.find((stop) => stop.bookingId === "b3")?.notes).toBe("");
-    expect(manifestText("2026-10-02", group)).toContain("Note: 1 non-swimmer · Diet: Veg · OW cert · Birthday · Wheelchair");
+    expect(()=>manifestText("2026-10-02",group)).toThrow();
   });
 });

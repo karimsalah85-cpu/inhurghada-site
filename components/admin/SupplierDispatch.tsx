@@ -11,7 +11,7 @@ type SupplierRequest = {
   responded_at: string | null; responded_by: string | null; payment_amount: number | string | null; payment_currency: string | null;
   payment_method: string | null; payment_reference: string | null; payment_sent_at: string | null; payment_confirmed_at: string | null;
   supplier: { id: string; name: string; type: string | null; whatsapp: string | null; email: string | null } | null;
-  link: string; manual_whatsapp_url: string | null; events: RequestEvent[];
+  link: string | null; manual_whatsapp_url: string | null; events: RequestEvent[];
 };
 type Payload = { requests: SupplierRequest[]; suppliers: SupplierOption[]; linked_supplier_ids: string[]; can_edit: boolean; can_record_payment: boolean };
 type Delivery = { channel: "whatsapp" | "email"; success: boolean; reason?: string };
@@ -60,7 +60,7 @@ export default function SupplierDispatch({ bookingId, bookingCurrency, bookingCa
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [form, setForm] = useState({ supplier_id: "", whatsapp: true, email: true, note: "", amount_due: "", amount_due_currency: bookingCurrency || "USD", include_guest_price: false, include_medical: false });
+  const [form, setForm] = useState({ supplier_id: "", whatsapp: true, email: true, note: "", amount_due: "", amount_due_currency: bookingCurrency || "USD" });
 
   useEffect(() => {
     let active = true;
@@ -97,7 +97,7 @@ export default function SupplierDispatch({ bookingId, bookingCurrency, bookingCa
     void run(async () => {
       const result = await call<{ delivery: Delivery[]; requests: SupplierRequest[] }>(`/api/admin/bookings/${bookingId}/supplier-requests`, {
         method: "POST",
-        body: JSON.stringify({ supplier_id: form.supplier_id, channels, note: form.note, include_guest_price: form.include_guest_price, include_medical: form.include_medical, amount_due: amount, amount_due_currency: amount === null ? null : form.amount_due_currency }),
+        body: JSON.stringify({ supplier_id: form.supplier_id, channels, note: form.note, amount_due: amount, amount_due_currency: amount === null ? null : form.amount_due_currency }),
       });
       setForm((f) => ({ ...f, supplier_id: "", note: "", amount_due: "" }));
       return result;
@@ -114,7 +114,7 @@ export default function SupplierDispatch({ bookingId, bookingCurrency, bookingCa
   return (
     <section aria-labelledby="supplier-dispatch-title" className="rounded-2xl border-2 border-violet-200 bg-violet-50 p-5">
       <b id="supplier-dispatch-title" className="text-xs uppercase tracking-wider text-violet-900">Suppliers · send booking &amp; get confirmation</b>
-      <p className="mt-1 text-sm text-slate-700">Suppliers get the booking details (never the guest&apos;s email) with a link to confirm, decline or ask for a change, and later to confirm they received their payment.</p>
+      <p className="mt-1 text-sm text-slate-700">Suppliers receive masked operational details only. Share links expire within 72 hours. Payment and guest contact details are never shared.</p>
       {error ? <p className="mt-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p> : null}
       {notice ? <p className="mt-3 rounded-xl bg-white p-3 text-sm text-slate-800" role="status">{notice}</p> : null}
 
@@ -144,12 +144,10 @@ export default function SupplierDispatch({ bookingId, bookingCurrency, bookingCa
                 <label className={`inline-flex items-center gap-2 ${chosen.has_email ? "" : "text-slate-400"}`}><input type="checkbox" disabled={!chosen.has_email} checked={form.email && chosen.has_email} onChange={(e) => setForm({ ...form, email: e.target.checked })} /><Mail size={16} />Email{chosen.has_email ? "" : " (no address)"}</label>
               </fieldset>
               <div className="grid gap-2 sm:grid-cols-[1fr_6rem]">
-                <label className="text-sm font-semibold">Supplier gets paid (optional)<input type="number" min="0" step="0.01" inputMode="decimal" value={form.amount_due} onChange={(e) => setForm({ ...form, amount_due: e.target.value })} className="mt-1 w-full rounded-xl border p-2 font-normal" /></label>
+                <label className="text-sm font-semibold">Internal supplier cost (not shared)<input type="number" min="0" step="0.01" inputMode="decimal" value={form.amount_due} onChange={(e) => setForm({ ...form, amount_due: e.target.value })} className="mt-1 w-full rounded-xl border p-2 font-normal" /></label>
                 <label className="text-sm font-semibold">Currency<input value={form.amount_due_currency} maxLength={3} onChange={(e) => setForm({ ...form, amount_due_currency: e.target.value.toUpperCase() })} className="mt-1 w-full rounded-xl border p-2 font-normal uppercase" /></label>
               </div>
-              <label className="block text-sm font-semibold">Note to supplier (optional)<textarea value={form.note} maxLength={1000} rows={2} onChange={(e) => setForm({ ...form, note: e.target.value })} className="mt-1 w-full rounded-xl border p-2 font-normal" /></label>
-              <label className="inline-flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={form.include_guest_price} onChange={(e) => setForm({ ...form, include_guest_price: e.target.checked })} /><span>Share the guest&apos;s price / amount to collect <span className="text-slate-500">(only if the supplier collects cash)</span></span></label>
-              <label className="inline-flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={form.include_medical} onChange={(e) => setForm({ ...form, include_medical: e.target.checked })} /><span>Share the guest&apos;s medical notes <span className="text-slate-500">(otherwise the supplier only sees &ldquo;Medical: yes — ask the office&rdquo;)</span></span></label>
+              <label className="block text-sm font-semibold">Operations note for supplier (ops only)<textarea value={form.note} maxLength={1000} rows={2} onChange={(e) => setForm({ ...form, note: e.target.value })} className="mt-1 w-full rounded-xl border p-2 font-normal" /></label>
             </>
           ) : null}
           <button disabled={busy || !form.supplier_id} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-violet-700 p-2.5 font-bold text-white disabled:opacity-50"><Send size={16} />{form.whatsapp || form.email ? "Send request" : "Create request"}</button>
@@ -203,7 +201,7 @@ function RequestCard({ request, busy, canEdit, canPay, bookingCurrency, channels
 
       <div className="mt-3 flex flex-wrap gap-2">
         {request.manual_whatsapp_url && request.status !== "cancelled" ? <a href={request.manual_whatsapp_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 px-2.5 py-1.5 text-xs font-bold text-emerald-800"><MessageCircle size={14} />Open in WhatsApp</a> : null}
-        {request.status !== "cancelled" ? <button type="button" onClick={() => { void navigator.clipboard.writeText(request.link).then(onCopied); }} className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold"><Copy size={14} />Copy link</button> : null}
+        {request.link && request.status !== "cancelled" ? <button type="button" onClick={() => { if(request.link) void navigator.clipboard.writeText(request.link).then(onCopied); }} className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold"><Copy size={14} />Copy link</button> : null}
         {canEdit && !closed ? <>
           {request.status === "sent" && channels.length ? <button type="button" disabled={busy} onClick={() => act(request, { action: "resend", kind: "reminder", channels })} className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold"><RefreshCw size={14} />Send reminder</button> : null}
           <button type="button" disabled={busy} onClick={() => { if (confirm("Send the latest booking details and ask the supplier to confirm again?")) void act(request, { action: "resend", kind: "update", refresh_details: true, channels }); }} className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold"><Send size={14} />Send updated details</button>

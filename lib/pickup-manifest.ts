@@ -1,3 +1,5 @@
+import { detailRows } from "@/lib/supplier-dispatch";
+import type { SupplierBookingView } from "@/lib/supplier-booking-view";
 import { createZoneLookup, type PickupZoneData } from "@/lib/pickup-zones";
 import { compactRequirementsSummary } from "@/lib/guest-requirements";
 
@@ -28,6 +30,7 @@ export type ManifestAssignment = { booking_id: string; supplier_id: string | nul
 export type ManifestPerson = { id: string; name: string; phone: string | null; whatsapp?: string | null; kind: "supplier" | "staff"; role?: string | null };
 
 export type ManifestStop = {
+  supplierView?: SupplierBookingView;
   bookingId: string;
   reference: string;
   time: string | null;
@@ -123,16 +126,11 @@ export function buildManifest(bookings: ManifestBooking[], assignments: Manifest
  * Plain-text list for WhatsApp: short lines, one stop per block. The guest price is left out unless
  * asked for, because the list usually goes to a supplier who should not see what the guest paid.
  */
-export function manifestText(date: string, group: ManifestGroup, { includeCash = false }: { includeCash?: boolean } = {}) {
-  const lines = [`Daily Red Sea — pickups ${date}`, `${group.title}: ${group.stops.length} booking${group.stops.length === 1 ? "" : "s"}, ${group.guests} guest${group.guests === 1 ? "" : "s"}`, ""];
-  for (const stop of group.stops) {
-    const pax = [stop.adults && `${stop.adults}A`, stop.children && `${stop.children}C`, stop.infants && `${stop.infants}I`].filter(Boolean).join(" ") || `${stop.total}`;
-    lines.push(`${stop.time || "Time TBC"} · ${stop.hotel}${stop.zone ? ` (${stop.zone})` : ""}`);
-    lines.push(`${stop.guest} (${pax}) · ${stop.phone || "no phone"} · ${stop.reference}`);
-    lines.push(stop.tour);
-    if (includeCash && stop.cashToCollect) lines.push(`Collect: ${stop.cashToCollect}`);
-    if (stop.notes) lines.push(`Note: ${stop.notes}`);
-    lines.push("");
+export function manifestText(date: string, group: ManifestGroup) {
+  const lines=[`Daily Red Sea — pickups ${date}`,""];
+  for(const stop of group.stops) {
+    if(!stop.supplierView) throw new Error("Masked supplier manifest unavailable");
+    lines.push(...detailRows(stop.supplierView).map(([label,value])=>`${label}: ${value}`),"");
   }
   return lines.join("\n").trim();
 }

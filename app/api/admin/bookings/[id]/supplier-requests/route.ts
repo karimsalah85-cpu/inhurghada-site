@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
 import { getAdminAuthorization } from "@/lib/admin-permission";
 import { hasValidRequestOrigin } from "@/lib/request-origin";
-import { buildSupplierBookingDetails } from "@/lib/supplier-dispatch";
+import { marketplaceEnabled } from "@/lib/marketplace";
+import { issueSupplierRequestToken } from "@/lib/supplier-request-token";
 import {
   createRequestSchema, firstIssue, isMissingTable, isUuid, loadPresentedRequests, noStoreJson,
 } from "@/lib/supplier-dispatch-admin";
@@ -17,6 +18,7 @@ const notMigrated = { configured: false, error: "Supplier requests are not set u
 
 /** Supplier requests on a booking, plus the suppliers that can be sent one (linked ones first). */
 export async function GET(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  if (!(await marketplaceEnabled())) return noStoreJson({error:"Not found"},404);
   const { id } = await context.params;
   if (!isUuid(id)) return noStoreJson({ error: "Invalid booking identifier." }, 400);
   const { allowed } = await getAdminAuthorization("view_bookings");
@@ -55,6 +57,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
 /** Creates a request for one supplier and sends it on the chosen channels. */
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (!hasValidRequestOrigin(request)) return noStoreJson({ error: "Invalid origin." }, 403);
+  if (!(await marketplaceEnabled())) return noStoreJson({error:"Not found"},404);
   const { id } = await context.params;
   if (!isUuid(id)) return noStoreJson({ error: "Invalid booking identifier." }, 400);
   const { user, allowed } = await getAdminAuthorization("edit_bookings");
@@ -67,6 +70,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
 
   const booking = await loadBookingForSupplier(database, id).catch(() => null);
   if (!booking) return noStoreJson({ error: "Booking not found." }, 404);
+        if(booking.trip==="Multi Trip") return noStoreJson({error:"Multi-trip supplier dispatch requires leg-scoped requests. Contact operations."},409);
   if (booking.status === "cancelled") return noStoreJson({ error: "This booking is cancelled — there is nothing to send to a supplier." }, 409);
   const { data: supplier, error: supplierError } = await database.from("suppliers").select(supplierColumns).eq("id", input.supplier_id).maybeSingle();
   if (supplierError || !supplier) return noStoreJson({ error: "Supplier not found." }, 404);
@@ -75,12 +79,18 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   if (input.channels.includes("whatsapp") && !(contact.whatsapp || contact.phone)) return noStoreJson({ error: `${contact.name} has no WhatsApp or phone number. Add one on the supplier first.` }, 400);
   if (input.channels.includes("email") && !contact.email) return noStoreJson({ error: `${contact.name} has no email address. Add one on the supplier first.` }, 400);
 
+  if (input.note) {
+    const {allowed:ops}=await getAdminAuthorization("operations");
+    if(!ops) return noStoreJson({error:"Only operations can write supplier notes."},403);
+    const {error:noteError}=await database.from("bookings").update({ops_note_for_supplier:input.note}).eq("id",id);
+    if(noteError) return noStoreJson({error:"Supplier note could not be saved."},503);
+  }
   const actor = user.email || "Admin";
   const { data: created, error } = await database.from("supplier_booking_requests").insert({
     booking_id: id,
     supplier_id: contact.id,
-    details: buildSupplierBookingDetails(booking, { includeGuestPrice: input.include_guest_price, includeMedical: input.include_medical }),
-    admin_note: input.note,
+    details: booking,
+    admin_note: null,
     amount_due: input.amount_due ?? null,
     amount_due_currency: input.amount_due == null ? null : input.amount_due_currency,
     created_by: user.id,
@@ -93,7 +103,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     return noStoreJson({ error: "The request could not be saved." }, 500);
   }
   const row = created as SupplierRequestRow;
-  await recordEvent(database, row.id, "sent", actor, input.note, { channels: input.channels, include_guest_price: input.include_guest_price, include_medical: input.include_medical });
-  const delivery = await deliverToSupplier(database, row, contact, "request", input.channels);
-  return noStoreJson({ request_id: row.id, delivery, requests: await loadPresentedRequests(database, id) }, 201);
+  await recordEvent(database, row.id, "sent", actor, input.note, { channels: input.channels });
+  const link=await issueSupplierRequestToken(database,row.id);
+  const delivery = await deliverToSupplier(database, row, contact, "request", input.channels,link);
+  return noStoreJson({ request_id: row.id, delivery, requests: await loadPresentedRequests(database, id,{[row.id]:link}) }, 201);
 }

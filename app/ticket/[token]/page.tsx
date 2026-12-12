@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CalendarDays, CheckCircle2, Clock, MapPin, ShieldAlert, Ticket, Users, Wallet } from "lucide-react";
+import { CalendarDays, CheckCircle2, Clock, ShieldAlert, Ticket, Users } from "lucide-react";
 import { cookies } from "next/headers";
 import { hasLivePermission } from "@/lib/admin-permission";
 import { findGuideByCookie, guideCookieName } from "@/lib/guide-checkin";
@@ -14,10 +14,6 @@ export const metadata: Metadata = {
   title: "Trip ticket | Daily Red Sea",
   robots: { index: false, follow: false },
 };
-
-function formatMoney(amount: number, currency: string) {
-  try { return new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(amount); } catch { return `${amount.toFixed(2)} ${currency}`; }
-}
 
 function formatDate(value: string | null) {
   if (!value) return "To be confirmed";
@@ -77,14 +73,14 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
   const isStaff = await hasLivePermission(supabase, user, "bookings");
   const guide = isStaff ? null : await findGuideByCookie(database, (await cookies()).get(guideCookieName)?.value);
   const canCheckIn = isStaff || Boolean(guide);
+  const safe = await database.rpc("supplier_booking_view",{p_booking_id:ticket.bookingId});
+  // Before the privacy migration, public tickets reveal no guest identity.
+  const maskedName = !safe.error && safe.data?.version===2 ? safe.data.guestName : "Guest";
   const verdict = verdictFor(ticket);
-  const paid = ticket.paymentStatus === "paid";
   const rows = [
     { icon: CalendarDays, label: "Date", value: formatDate(ticket.date) },
     { icon: Clock, label: "Time", value: ticket.time || "To be confirmed" },
     { icon: Users, label: "Travelers", value: ticket.travelers },
-    { icon: MapPin, label: "Pickup / meeting point", value: ticket.pickup || "To be confirmed" },
-    { icon: Wallet, label: paid ? "Payment" : ticket.tripCount > 1 ? "To collect (whole booking)" : "To collect", value: paid ? "Paid" : ticket.paymentStatus === "refunded" ? "Refunded" : formatMoney(ticket.amount, ticket.currency) },
   ];
 
   return (
@@ -101,7 +97,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
         <div className="border-b border-line px-5 py-5">
           <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cta"><Ticket className="h-4 w-4" aria-hidden="true" />Trip ticket{ticket.tripCount > 1 ? ` ${ticket.tripIndex + 1} of ${ticket.tripCount}` : ""}</p>
           <h1 className="mt-2 text-2xl font-extrabold leading-tight text-ink">{ticket.tripName}</h1>
-          <p className="mt-2 text-sm text-muted">{ticket.customerName} · <span className="font-mono font-semibold text-primary">{ticket.reference}</span></p>
+          <p className="mt-2 text-sm text-muted">{isStaff ? ticket.customerName : maskedName} · <span className="font-mono font-semibold text-primary">{ticket.reference}</span></p>
         </div>
 
         <dl className="divide-y divide-line px-5">
@@ -116,7 +112,7 @@ export default async function TicketPage({ params, searchParams }: { params: Pro
         {ticket.checkInAvailable && (
           <div className="border-t border-line bg-primary-tint px-5 py-5">
             <p className="text-xs font-bold uppercase tracking-wider text-muted">{isStaff ? "Staff" : guide ? `Guide · ${guide.name}` : "Guide check-in"}</p>
-            {canCheckIn && ticket.customerPhone && (
+            {isStaff && ticket.customerPhone && (
               <p className="mt-2 text-sm text-ink">Guest phone: <a className="font-semibold text-primary underline" href={`tel:${ticket.customerPhone.replace(/[^+\d]/g, "")}`}>{ticket.customerPhone}</a>{isStaff && ticket.customerEmail ? ` · ${ticket.customerEmail}` : ""}</p>
             )}
             {checkin && checkinMessages[checkin] && (

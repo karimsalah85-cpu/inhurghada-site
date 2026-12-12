@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 const migrations = new URL("../../supabase/migrations/", import.meta.url);
 
 /** Replays the full migration history into an in-memory Postgres with minimal Supabase auth/storage stubs. */
-export async function createFinanceDatabase() {
+export async function createFinanceDatabase(options: { beforeMigration?: string } = {}) {
   const db = new PGlite();
   await db.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
@@ -20,6 +20,7 @@ export async function createFinanceDatabase() {
     create schema extensions;
   `);
   for (const file of readdirSync(migrations).filter((name) => name.endsWith(".sql")).sort()) {
+    if(options.beforeMigration && file >= options.beforeMigration) continue;
     await db.exec(readFileSync(new URL(file, migrations), "utf8"));
   }
   await db.query("insert into auth.users(id, email) values ($1, $2)", [owner.uid, owner.email]);

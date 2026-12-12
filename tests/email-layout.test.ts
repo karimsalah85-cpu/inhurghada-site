@@ -4,13 +4,9 @@ import { buildBookingAndPaymentStatusEmail } from "@/lib/booking-status-notifica
 import { withCustomerEmailSignature } from "@/lib/booking-service";
 import { buildAutomationEmail, buildOfficeNoticeEmail, buildOperatorBookingEmail, buildStaffInvitationEmail, buildVerificationCodeEmail } from "@/lib/email/messages";
 import { buildReferralMessage } from "@/lib/referral-messages";
-import { buildSupplierBookingDetails, buildSupplierEmail, type SupplierBookingRow } from "@/lib/supplier-dispatch";
+import { buildSupplierEmail } from "@/lib/supplier-dispatch";
 
-const supplierBooking = {
-  reference: "DRS-ABC123", type: "tour", customer_name: "Anna Müller", phone: "+49 170 1234567", tour_name: "Orange Bay",
-  date: "2026-10-12", start_time: "08:00:00", guests: 3, adults: 2, youth: 1, infants: 0, hotel: "Steigenberger Al Dau",
-  notes: null, amount: 120, currency: "EUR", payment_status: "unpaid", status: "confirmed",
-} as SupplierBookingRow;
+import { supplierView } from "./support/supplier-view";
 
 /** Every template the site sends, so a new one that skips the shared layout fails here. */
 const emails: Record<string, string> = {
@@ -20,8 +16,8 @@ const emails: Record<string, string> = {
   postTrip: buildReferralMessage({ event: "trip_completed", customerName: "Sam", qualified: true, referralCode: "DRS-ABC123" }).html,
   referralUnlocked: buildReferralMessage({ event: "activated", customerName: "Sam", qualified: true, referralCode: "DRS-ABC123" }).html,
   referralReward: buildReferralMessage({ event: "reward_earned", customerName: "Sam", qualified: true, referralCode: "DRS-ABC123", balanceUnits: 2 }).html,
-  supplier: buildSupplierEmail({ kind: "request", supplierName: "Captain Ali", details: buildSupplierBookingDetails(supplierBooking), link: "https://dailyredsea.com/supplier/x", adminNote: "Upper deck" }).html,
-  supplierCancelled: buildSupplierEmail({ kind: "cancelled", supplierName: "Captain Ali", details: buildSupplierBookingDetails(supplierBooking), link: "https://dailyredsea.com/supplier/x" }).html,
+  supplier: buildSupplierEmail({ kind: "request", supplierName: "Captain Ali", details: supplierView, link: "https://dailyredsea.com/supplier/x" }).html,
+  supplierCancelled: buildSupplierEmail({ kind: "cancelled", supplierName: "Captain Ali", details: supplierView, link: "https://dailyredsea.com/supplier/x" }).html,
   operator: buildOperatorBookingEmail({ bookingType: "tour", reference: "DRS-1", customerName: "Sam", tourName: "Orange Bay" }).html,
   verificationCode: buildVerificationCodeEmail({ locale: "en", code: "482913" }).html,
   staffInvitation: buildStaffInvitationEmail({ displayName: "Mona", url: "https://example.supabase.co/auth/v1/verify?token=abc&type=invite" }).html,

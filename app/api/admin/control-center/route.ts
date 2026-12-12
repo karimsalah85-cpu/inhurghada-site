@@ -132,6 +132,7 @@ export async function POST(request: NextRequest) {
     if (!record.recipient || !["email", "whatsapp"].includes(String(record.channel))) return json({ error: "Enter a recipient and channel." }, 400);
   } else if (resource === "settings") {
     const key = text(body.key, 120).toLowerCase();
+    if (key === "marketplace_enabled") return json({error:"Marketplace rollout requires an approved owner migration."},403);
     if (key === "currency_rates") return json({ error: "Currency rates are managed automatically." }, 400);
     const rawValue: unknown = body.value;
     let value: unknown = rawValue;

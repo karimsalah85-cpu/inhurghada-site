@@ -107,7 +107,6 @@ export default function FinanceSupplierDetail({ supplierId }: { supplierId: stri
   if (!data) return <p className="text-sm text-slate-500">Loading supplier…</p>;
   if (data.configured === false) return <FinanceNotConfigured message={data.error} />;
 
-  const statementQuery = new URLSearchParams({ ...(filters.from ? { from: filters.from } : {}), ...(filters.to ? { to: filters.to } : {}) }).toString();
 
   function toggleLine(lineId: string) {
     settlementKey.current = null;
@@ -226,8 +225,6 @@ export default function FinanceSupplierDetail({ supplierId }: { supplierId: stri
           <button type="button" onClick={() => setForm("adjustment")} className="rounded-xl border border-slate-300 px-4 py-2 font-bold text-slate-800">Add adjustment</button>
         </> : <p className="text-slate-500">View only: your role cannot record finance entries.</p>}
         <span className="grow" />
-        <a href={`/api/admin/finance/suppliers/${supplierId}/statement?format=csv&${statementQuery}`} className="rounded-xl border border-slate-300 px-4 py-2 font-bold text-slate-800">Statement CSV</a>
-        <a href={`/api/admin/finance/suppliers/${supplierId}/statement?format=pdf&${statementQuery}`} className="rounded-xl border border-slate-300 px-4 py-2 font-bold text-slate-800">Statement PDF</a>
       </div>
       {error ? <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{error}</p> : null}
       {notice ? <p role="status" className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p> : null}
