@@ -3,6 +3,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {createAdminClient} from '@/utils/supabase/admin';
 import {supplierSession} from '@/lib/supplier-data/session';
 import {marketplaceEnabled} from '@/lib/marketplace';
+import {notifyWhenReadyForReview} from '@/lib/supplier-onboarding-mail';
 import {supplierOrigin,supplierRateLimit,detectSupplierFile} from '@/lib/marketplace-security';
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 export async function POST(request:NextRequest){
@@ -31,5 +32,7 @@ export async function POST(request:NextRequest){
   await db.storage.from(bucket).remove([intent.object_path]);return json({error:'File content or size does not match the upload.'},400);
  }
  const {data,error:completeError}=await db.rpc('supplier_complete_verified_upload',{p_id:intent.id,p_user:session.user.id});
- if(completeError||!data)return json({error:'Unable to save verified upload.'},409);return json({ok:true});
+ if(completeError||!data)return json({error:'Unable to save verified upload.'},409);
+ if(intent.kind==='document')await notifyWhenReadyForReview(db,intent.supplier_id);
+ return json({ok:true});
 }

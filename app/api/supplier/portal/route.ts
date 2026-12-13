@@ -2,6 +2,8 @@ import {after,NextRequest,NextResponse} from 'next/server';
 import {deliverMarketplaceNotifications} from '@/lib/marketplace-notifications';
 import {supplierSession} from '@/lib/supplier-data/session';
 import {marketplaceEnabled} from '@/lib/marketplace';
+import {createAdminClient} from '@/utils/supabase/admin';
+import {notifyWhenReadyForReview} from '@/lib/supplier-onboarding-mail';
 import {supplierOrigin} from '@/lib/marketplace-security';
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 export async function POST(request:NextRequest){
@@ -24,5 +26,6 @@ export async function POST(request:NextRequest){
  }
  if(result.error||!result.data)return json({error:'Could not save. Check the required fields, current request version and permissions.'},409);
  if(body.action==='reply')after(()=>deliverMarketplaceNotifications().catch(()=>console.error('Supplier delivery deferred')));
+ if(body.action==='profile'&&!session.support)after(async()=>{const db=createAdminClient();if(db)await notifyWhenReadyForReview(db,body.supplier_id);});
  return json({ok:true,id:typeof result.data==='string'?result.data:undefined});
 }

@@ -76,3 +76,14 @@ On 12 December 2026 the owner explicitly requested activation on their behalf an
 Apply partner_applications before deploying its UI. The admin marketplace includes a private application review queue for marketplace reviewers, even while access is OFF. Approval is idempotent and creates a pending business account; the admin then creates and explicitly shares/sends the recipient-bound onboarding link. No public self-registration, automatic supplier approval or price publication is added.
 
 Apply marketplace_activation only after verifying the live Auth restrictions, private schema and configured five-minute worker. This migration enables invitation-only supplier access; it does not create users, inventory or notifications. The first real supplier still completes verified onboarding and document/business review before selling. Actual provider receipt and iPhone validation remain operational pilot checks. Rollback disables the flag and retains private applications and privacy archives.
+
+## Supplier self-signup
+
+On 13 December 2026 the owner asked for suppliers to create accounts simply but safely. This replaces the application queue and the invitation-only rule for owners; Supabase public signup stays disabled.
+
+- /become-a-partner collects business details and terms, then emails a six-digit code (15 minutes, five attempts, hashed, rate limited). No Auth user or supplier exists until the code is proven.
+- The new business is pending and its suppliers row inactive. Bookings, departures, guest data and publication stay behind marketplace_private.approved(). Database triggers also refuse booking assignments and dispatch requests until an admin approves.
+- Staff and suspended addresses cannot register. A returning owner is signed in, and an invited or previously approved applicant joins the prepared business, so no duplicates are created.
+- Operations is emailed when an account is created and when every required document is uploaded. Suppliers are emailed on approval or when changes are needed.
+
+Apply supplier_self_signup before deploying this code. Rollback: set marketplace_enabled to false; signup then reports that it is unavailable.

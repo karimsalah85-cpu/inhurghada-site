@@ -3,6 +3,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import type {EmailOtpType} from '@supabase/supabase-js';
 import {createAdminClient} from '@/utils/supabase/admin';
 import {createClient} from '@/utils/supabase/server';
+import {getActiveAdminProfile} from '@/lib/admin-auth';
 import {marketplaceEnabled} from '@/lib/marketplace';
 import {inviteCookie,supplierOrigin,supplierRateLimit,tokenHash,validToken} from '@/lib/marketplace-security';
 import {sendBookingEmail,sendWhatsAppMessage} from '@/lib/booking-service';
@@ -14,6 +15,8 @@ export async function POST(request:NextRequest){
  const ip=request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()||'unknown';
  if(!(await supplierRateLimit('supplier-auth:'+tokenHash(ip),15)))return reply({error:'Please try again later.'},429);
  const db=createAdminClient();if(!db)return denied();const client=await createClient();
+ // A supplier session would silently replace a staff member's admin session in this browser.
+ const {data:{user}}=await client.auth.getUser();if(user&&await getActiveAdminProfile(client,user))return reply({error:'You are signed in as Daily Red Sea staff. Use a private window to sign in as a supplier. / أنت مسجل الدخول كموظف. استخدم نافذة خاصة للدخول كمورد.'},409);
  if(body.action==='login_code'){
   const email=typeof body.email==='string'?body.email.trim().toLowerCase():'';
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||!(await supplierRateLimit('supplier-login:'+tokenHash(email),5)))return reply({ok:true});

@@ -37,12 +37,11 @@ for(const language of ['en','ar'] as const)it(`runs invite to manifest with actu
  await page.getByLabel(label('Verification code','رمز التحقق'),{exact:true}).waitFor();
  const code=backend.emails.at(-1)?.match(/code: (\d{6})/)?.[1];expect(code,backend.failures.join('\n')).toBeTruthy();
  await page.getByLabel(label('Verification code','رمز التحقق'),{exact:true}).fill(code!);
- const [verified]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/supplier/auth')),page.getByRole('button',{name:label('Verify & continue','تحقق وتابع'),exact:true}).click()]);expect(verified.status(),await verified.text()+backend.failures.join('\n')).toBe(200);await page.waitForURL('**/supplier/portal**');
+ const [verified]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/supplier/auth')),page.getByRole('button',{name:label('Verify & continue','تحقق وتابع'),exact:true}).click()]);expect(verified.status(),await verified.text()+backend.failures.join('\n')).toBe(200);await page.waitForURL('**/supplier/account**');
  const returning=await browser.newContext({viewport:{width:375,height:812}}),signIn=await returning.newPage();await signIn.goto(base+'/supplier/login'+(ar?'?lang=ar':''));
  const codesBefore=backend.emails.length;await signIn.getByLabel(label('Email','البريد الإلكتروني'),{exact:true}).fill(`browser-${language}@example.test`);await signIn.getByRole('button',{name:label('Send verification code','إرسال رمز التحقق'),exact:true}).click();
  await signIn.getByLabel(label('Verification code','رمز التحقق'),{exact:true}).waitFor();expect(backend.emails).toHaveLength(codesBefore+1);const signInCode=backend.emails.at(-1)?.match(/sign-in code: (\d{6,8})/)?.[1];expect(signInCode).toBeTruthy();
- await signIn.getByLabel(label('Verification code','رمز التحقق'),{exact:true}).fill(signInCode!);await signIn.getByRole('button',{name:label('Verify & continue','تحقق وتابع'),exact:true}).click();await signIn.waitForURL('**/supplier/portal**');await returning.close();
- await page.getByRole('link',{name:label('Business, documents & trips','الشركة والمستندات والرحلات'),exact:true}).click();
+ await signIn.getByLabel(label('Verification code','رمز التحقق'),{exact:true}).fill(signInCode!);await signIn.getByRole('button',{name:label('Verify & continue','تحقق وتابع'),exact:true}).click();await signIn.waitForURL('**/supplier/account**');await returning.close();
  await page.getByLabel(label('Business name','اسم الشركة'),{exact:true}).fill('Synthetic browser business');
  await page.getByLabel(label('Destination','الوجهة'),{exact:true}).fill('Synthetic harbour');
  await page.getByLabel(label('Contact name','اسم المسؤول'),{exact:true}).fill('Synthetic business owner');
@@ -128,17 +127,33 @@ it('admin shares onboarding and assists one supplier without changing their admi
  await page.close();
 },120000);
 
-for(const language of ['en','ar'] as const)it(`public footer to reviewed partner invitation (${language})`,async()=>{
- const ar=language==='ar',label=(en:string,arabic:string)=>ar?arabic:en;const context=await browser.newContext({viewport:{width:390,height:844}});const page=await context.newPage();
+for(const language of ['en','ar'] as const)it(`supplier creates an account from the footer and is approved (${language})`,async()=>{
+ const ar=language==='ar',label=(en:string,arabic:string)=>ar?arabic:en,email=`self-signup-${language}@example.test`,business='Synthetic self signup '+language;
+ const context=await browser.newContext({viewport:{width:390,height:844}});
+ await context.route('https://synthetic.supabase.co/**',async route=>{const url=new URL(route.request().url());const response=await route.fetch({url:backend.origin+url.pathname+url.search});await route.fulfill({response});});const page=await context.newPage();
  await page.goto(base+(ar?'/ar':'/'));await page.waitForLoadState('networkidle');const reject=page.getByRole('button',{name:publicInterfaceCopy[language].reject,exact:true});if(await reject.isVisible())await reject.click();
  await page.locator('footer').getByRole('link',{name:label('Become a partner','كن شريكاً معنا'),exact:true}).click();await page.waitForURL('**/become-a-partner');
- const main=page.locator('#main-content');await main.getByLabel(label('Business name','اسم الشركة'),{exact:true}).fill('Synthetic public partner '+language);await main.getByLabel(label('Your name','اسمك'),{exact:true}).fill('Synthetic applicant');await main.getByLabel(label('Business email','البريد الإلكتروني للعمل'),{exact:true}).fill(`public-partner-${language}@example.test`);await main.getByLabel(label('Phone / WhatsApp with country code','الهاتف أو واتساب مع رمز الدولة'),{exact:true}).fill('+12025550123');await main.getByLabel(label('Where do you operate?','أين تقدم خدماتك؟'),{exact:true}).fill('Synthetic harbour');
- await main.locator('input[name="consent"]').check();for(const width of [320,390]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}await main.locator('h1').click();await page.screenshot({path:`output/playwright/partner-application-${language}-390.png`,fullPage:true});
- const [submitted]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/partner-applications')),main.getByRole('button',{name:label('Apply to become a partner','تقديم طلب الشراكة'),exact:true}).click()]);expect(submitted.status(),submitted.status()===200?'OK':await submitted.text()).toBe(200);await main.getByRole('heading',{name:label('Application received','تم استلام الطلب'),exact:true}).waitFor();
- console.log('PARTNER E2E',language,'received');
- const application=(await backend.db.query<{id:string}>('select id from public.partner_applications where email=$1',[`public-partner-${language}@example.test`])).rows[0];expect(application).toBeTruthy();
- console.log('PARTNER E2E',language,'stored');const adminPage=await admin.newPage();console.log('PARTNER E2E',language,'admin page created');await adminPage.goto(base+'/admin/marketplace');await adminPage.waitForLoadState('networkidle');const adminReject=adminPage.getByRole('button',{name:publicInterfaceCopy.en.reject,exact:true});if(await adminReject.isVisible())await adminReject.click();
- const card=adminPage.locator('#main-content article').filter({has:adminPage.getByRole('heading',{name:'Synthetic public partner '+language+' · pending',exact:true})});await Promise.all([adminPage.waitForEvent('load'),card.getByRole('button',{name:'Approve & prepare supplier account',exact:true}).click()]);
- const approved=adminPage.locator('#main-content article').filter({has:adminPage.getByRole('heading',{name:'Synthetic public partner '+language+' · approved',exact:true})});await approved.getByRole('button',{name:'Create onboarding link for this applicant',exact:true}).click();await adminPage.getByRole('complementary',{name:'Supplier onboarding link',exact:true}).waitFor();
- expect((await backend.db.query('select * from public.supplier_invitations where recipient=$1',[`public-partner-${language}@example.test`])).rows).toHaveLength(1);expect((await backend.db.query('select * from auth.users where email=$1',[`public-partner-${language}@example.test`])).rows).toHaveLength(0);await context.close();await adminPage.close();
-},120000);
+ const main=page.locator('#main-content'),shot=async(name:string)=>{for(const width of [320,390]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' '+width).toBe(true);}await page.screenshot({path:`output/playwright/${name}-${language}-390.png`,fullPage:true});};
+ for(const [en,arabic,value] of [['Business name','اسم الشركة',business],['Your name','اسمك','Synthetic owner'],['Business email','البريد الإلكتروني للعمل',email],['Phone / WhatsApp with country code','الهاتف أو واتساب مع رمز الدولة','+12025550123'],['Where do you operate?','أين تقدم خدماتك؟','Synthetic harbour']])await main.getByLabel(label(en,arabic),{exact:true}).fill(value);
+ await main.locator('input[name="terms"]').check();await shot('partner-signup');
+ await main.getByRole('button',{name:label('Continue','متابعة'),exact:true}).click();const code=main.getByLabel(label('Verification code','رمز التحقق'),{exact:true});await code.waitFor();await shot('partner-code');
+ expect((await backend.db.query('select id from auth.users where email=$1',[email])).rows).toHaveLength(0);expect((await backend.db.query('select id from public.suppliers where email=$1',[email])).rows).toHaveLength(0);
+ const sent=backend.emails.at(-1)?.match(/: (\d{6})\./)?.[1];expect(sent,backend.failures.join('\n')).toBeTruthy();const create=main.getByRole('button',{name:label('Create my account','إنشاء حسابي'),exact:true});
+ await code.fill(sent==='111111'?'222222':'111111');await create.click();await main.getByText(label('That code is not correct. Check the latest email and try again.','الرمز غير صحيح. راجع أحدث رسالة وحاول مرة أخرى.'),{exact:true}).waitFor();
+ await code.fill(sent!);await create.click();await page.waitForURL('**/supplier/account**').catch(error=>{throw Error(String(error)+backend.failures.join('\n')+output.slice(-1500));});await page.waitForLoadState('networkidle');
+ const row=(await backend.db.query<{supplier_id:string;state:string;terms_version:string;active:boolean}>('select a.supplier_id,a.state,a.terms_version,s.active from public.supplier_accounts a join public.suppliers s on s.id=a.supplier_id where a.email=$1',[email])).rows;
+ expect(row).toHaveLength(1);expect(row[0]).toMatchObject({state:'pending_review',terms_version:'supplier-terms-v1',active:false});const supplier=row[0].supplier_id;
+ expect(await main.getByRole('button',{name:label('4. Capacity','4. السعة')}).count()).toBe(0);await shot('supplier-setup');
+ for(const expected of ['operating_licence','insurance']){
+  expect(await main.locator('select[name="document_type"]').inputValue()).toBe(expected);await main.locator('input[name="expires_on"]').fill('2031-01-01');
+  await main.locator('input[name="file"]').setInputFiles({name:'synthetic.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nSynthetic signup document.\n%%EOF')});
+  await Promise.all([page.waitForEvent('load'),main.getByRole('button',{name:label('Upload document','رفع المستند'),exact:true}).click()]);await page.waitForLoadState('networkidle');
+ }
+ await main.getByText(label('All done. We are reviewing your account.','اكتمل كل شيء. نراجع حسابك الآن.'),{exact:true}).waitFor();await shot('supplier-waiting');
+ expect(backend.emails.filter(mail=>mail.includes(business)&&mail.includes('created a supplier account'))).toHaveLength(1);expect(backend.emails.filter(mail=>mail.includes(business)&&mail.includes('uploaded every required document'))).toHaveLength(1);
+ const adminPage=await admin.newPage();await adminPage.goto(base+'/admin/marketplace');const card=adminPage.locator('#main-content article').filter({has:adminPage.getByRole('heading',{name:business+' · pending_review',exact:true})});await card.getByText('uploaded, needs your decision',{exact:false}).waitFor();await adminPage.close();
+ for(const doc of (await backend.db.query<{id:string}>('select id from public.supplier_documents where supplier_id=$1',[supplier])).rows)await action({action:'document',id:doc.id,state:'approved'});
+ await action({action:'account',supplier_id:supplier,state:'approved'});
+ expect((await backend.db.query<{active:boolean}>('select active from public.suppliers where id=$1',[supplier])).rows[0].active).toBe(true);expect(backend.emails.at(-1)).toContain(label('approved your account','واعتماد حسابك'));
+ await page.goto(base+'/supplier/portal?lang='+language);expect(page.url()).toContain('/supplier/portal');await context.close();
+},180000);

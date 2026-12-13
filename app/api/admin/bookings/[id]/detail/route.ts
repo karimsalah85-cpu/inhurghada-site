@@ -16,7 +16,7 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ id
     canViewCosts ? supabase.from("expenses").select("*").eq("booking_id", id).is("voided_at", null).order("expense_date", { ascending: false }) : Promise.resolve({ data: [] }),
     canViewCosts ? supabase.from("booking_assignments").select("*").eq("booking_id", id).neq("status", "cancelled") : Promise.resolve({ data: [] }),
     supabase.from("staff_members").select("id,name,staff_type,active").eq("active", true).in("staff_type", ["guide", "driver"]),
-    supabase.from("suppliers").select("id,name,type").order("name"),
+    supabase.from("suppliers").select("id,name,type").eq("active", true).order("name"),
   ]);
   if (bookingResult.error) return json({ error: "Booking not found." }, 404);
   return json({ booking: bookingResult.data, expenses: expensesResult.data || [], assignments: assignmentsResult.data || [], staff: staffResult.data || [], suppliers: suppliersResult.data || [] });

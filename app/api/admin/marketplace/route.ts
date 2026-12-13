@@ -6,6 +6,7 @@ import {getActiveAdminProfile} from '@/lib/admin-auth';
 import {marketplaceEnabled} from '@/lib/marketplace';
 import {hasValidRequestOrigin} from '@/lib/request-origin';
 import {sendBookingEmail} from '@/lib/booking-service';
+import {notifyReviewDecision} from '@/lib/supplier-onboarding-mail';
 import {opaqueToken,tokenHash,validToken,supplierRateLimit} from '@/lib/marketplace-security';
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 async function authorized(){const client=await createClient();const {data:{user}}=await client.auth.getUser();if(!user||!await getActiveAdminProfile(client,user))return null;return {client,user};}
@@ -23,8 +24,14 @@ export async function POST(request:NextRequest){
  switch(body.action){
  case 'document_rule':result=await auth.client.rpc('marketplace_document_rule',{p_type:body.supplier_type,p_document:body.document_type,p_label_en:body.label_en,p_label_ar:body.label_ar,p_required:body.required===true});break;
  case 'grace':result=await auth.client.rpc('marketplace_document_grace',{p_supplier:body.supplier_id,p_days:Number(body.days)});break;
- case 'account':result=await auth.client.rpc('marketplace_review_account',{p_supplier:body.supplier_id,p_state:body.state,p_reason:body.reason||''});break;
- case 'document':result=await auth.client.rpc('marketplace_review_document',{p_id:body.id,p_state:body.state,p_reason:body.reason||''});break;
+ case 'account':result=await auth.client.rpc('marketplace_review_account',{p_supplier:body.supplier_id,p_state:body.state,p_reason:body.reason||''});
+  if(!result.error&&result.data&&(body.state==='approved'||body.state==='rejected')){const db=createAdminClient();if(db)await notifyReviewDecision(db,body.supplier_id,body.state,String(body.reason||''));}
+  break;
+ case 'document':{
+  result=await auth.client.rpc('marketplace_review_document',{p_id:body.id,p_state:body.state,p_reason:body.reason||''});
+  if(!result.error&&result.data&&body.state==='rejected'){const db=createAdminClient();const document=db&&(await db.from('supplier_documents').select('supplier_id').eq('id',body.id).maybeSingle()).data;if(db&&document)await notifyReviewDecision(db,document.supplier_id,'rejected',String(body.reason||''));}
+  break;
+ }
  case 'resource':result=await auth.client.rpc('marketplace_save_resource',{p_id:body.id||null,p_supplier:body.supplier_id,p_name:body.name,p_kind:body.kind,p_capacity:body.capacity===''?null:Number(body.capacity),p_status:body.status});break;
  case 'capacity':result=await auth.client.rpc('marketplace_review_capacity',{p_id:body.id,p_approve:body.approve===true,p_reason:body.reason||''});break;
  case 'revision_feedback':result=await auth.client.rpc('marketplace_revision_feedback',{p_id:body.id,p_reason:body.reason});break;
