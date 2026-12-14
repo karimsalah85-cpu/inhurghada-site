@@ -6,7 +6,7 @@ beforeAll(async()=>{db=await createFinanceDatabase();await db.exec("update publi
 afterAll(async()=>{await db?.close();});
 async function as<T>(user:{uid:string|null;email:string|null},run:()=>Promise<T>){await actAs(db,user);await db.exec('set role authenticated');try{return await run();}finally{await db.exec('reset role');await actAs(db,system);}}
 const hex=()=>(++serial).toString(16).padStart(64,'0');
-async function signup(email:string,options:{expired?:boolean}={}){const token=hex(),code=hex();await db.query(`insert into public.supplier_signups(token_hash,email,business_name,contact_name,phone,supplier_type,destination,terms_version,code_hash,expires_at) values($1,$2,'Synthetic signup','Synthetic owner','+12025550123','boat','Synthetic harbour','supplier-terms-v1',$3,now()+($4)::interval)`,[token,email,code,options.expired?'-1 minute':'15 minutes']);return {token,code};}
+async function signup(email:string,options:{expired?:boolean;phone?:string;name?:string}={}){const token=hex(),code=hex();await db.query(`insert into public.supplier_signups(token_hash,email,business_name,contact_name,phone,supplier_type,destination,terms_version,code_hash,expires_at) values($1,$2,$5,'Synthetic owner',$6,'boat','Synthetic harbour','supplier-terms-v1',$3,now()+($4)::interval)`,[token,email,code,options.expired?'-1 minute':'15 minutes',options.name||'Synthetic signup',options.phone||'+1202555'+String(1000+serial)]);return {token,code};}
 async function user(email:string){const uid=randomUUID();await db.query('insert into auth.users(id,email) values($1,$2)',[uid,email]);return {uid,email};}
 const verify=async(token:string,code:string)=>(await db.query<{v:string}>('select public.supplier_signup_verify($1,$2) v',[token,code])).rows[0].v;
 const complete=async(token:string,code:string,uid:string)=>(await db.query<{v:string|null}>('select public.supplier_signup_complete($1,$2,$3) v',[token,code,uid])).rows[0].v;
@@ -49,4 +49,28 @@ it('lets an already approved applicant claim the prepared business, and never ad
  const prepared=await as(owner,async()=>(await db.query<{v:string}>('select public.marketplace_review_partner_application($1,true) v',[id])).rows[0].v);
  const {token,code}=await signup(email);expect(await complete(token,code,(await user(email)).uid)).toBe(prepared);
  const staff=await createStaff(db,'sales');expect((await db.query<{v:string}>('select public.supplier_signup_status($1) v',[staff.email])).rows[0].v).toBe('staff');const attempt=await signup(staff.email);expect(await complete(attempt.token,attempt.code,staff.uid)).toBeNull();
+});
+
+it('refuses the same phone under another email in any format, but not a different phone',async()=>{
+ const first=await user('phone-one@example.test'),a=await signup(first.email,{phone:'01005550199',name:'Synthetic Phone Boats'});expect(await complete(a.token,a.code,first.uid)).toBeTruthy();
+ const count=async()=>Number((await db.query<{n:number}>('select count(*)::int n from public.suppliers')).rows[0].n),before=await count();
+ const duplicate=async(token:string,code:string)=>(await db.query<{v:boolean}>('select public.supplier_signup_duplicate($1,$2) v',[token,code])).rows[0].v;
+ const second=await user('phone-two@example.test');
+ for(const phone of ['+20 100 555 0199','00201005550199','0100-555-0199']){const b=await signup(second.email,{phone});expect(await duplicate(b.token,hex())).toBe(false);expect(await duplicate(b.token,b.code)).toBe(true);expect(await complete(b.token,b.code,second.uid)).toBeNull();}
+ expect(await count()).toBe(before);const again=await signup(first.email,{phone:'01005550199'});expect(await duplicate(again.token,again.code)).toBe(false);
+ const c=await signup(second.email,{phone:'01005550288',name:'synthetic phone-boats'}),other=await complete(c.token,c.code,second.uid);expect(other).toBeTruthy();
+ const found=await as(owner,async()=>(await db.query<{v:{supplier_id:string;name:string;reason:string}[]}>('select public.marketplace_possible_duplicates() v')).rows[0].v);
+ expect(found).toContainEqual({supplier_id:other,name:'Synthetic Phone Boats',reason:'business name'});
+ const sales=await createStaff(db,'sales');expect(await as(sales,async()=>(await db.query<{v:unknown}>('select public.marketplace_possible_duplicates() v')).rows[0].v)).toBeNull();
+});
+it('reuses the office record for a proven email and reports an email that already owns a business',async()=>{
+ const listed=await createSupplier(db,'Synthetic office record');await db.query("update public.suppliers set email='Office@Example.test' where id=$1",[listed]);
+ const who=await user('office@example.test'),{token,code}=await signup(who.email);expect(await complete(token,code,who.uid)).toBe(listed);
+ expect((await db.query('select state,business_name from public.supplier_accounts where supplier_id=$1',[listed])).rows[0]).toMatchObject({state:'pending_review'});
+ const business=async(supplier:string)=>(await db.query<{v:string|null}>('select public.supplier_owner_business($1,$2) v',['OFFICE@example.test',supplier])).rows[0].v;expect(await business(listed)).toBeNull();expect(await business(randomUUID())).toBeTruthy();
+});
+it('approving a repeat application reuses the first business; rejection still needs a reason',async()=>{
+ const apply=async()=>(await db.query<{id:string}>("insert into public.partner_applications(business_name,contact_name,email,phone,supplier_type,destination) values('Synthetic repeat','Synthetic contact','repeat@example.test','+12025550177','boat','Synthetic harbour') returning id")).rows[0].id;
+ const approve=async(id:string)=>as(owner,async()=>(await db.query<{v:string}>('select public.marketplace_review_partner_application($1,true) v',[id])).rows[0].v);
+ const first=await approve(await apply());expect(await approve(await apply())).toBe(first);const third=await apply();await expect(as(owner,()=>db.query("select public.marketplace_review_partner_application($1,false,'')",[third]))).rejects.toThrow(/reason/);
 });

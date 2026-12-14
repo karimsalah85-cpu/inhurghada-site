@@ -41,7 +41,10 @@ export async function POST(request:NextRequest){
   if(!await supplierRateLimit('marketplace-admin-invite:'+auth.user.id,10))return json({error:'Please try again later.'},429);
   if(typeof body.email!=='string'||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email))return json({error:'A valid email is required'},400);
   const boot=await auth.client.rpc('marketplace_bootstrap_supplier',{p_supplier:body.supplier_id});if(boot.error||boot.data!==true)return json({error:'Unauthorized'},403);
-  const db=createAdminClient();if(!db)return json({error:'Unavailable'},503);const token=opaqueToken();
+  const db=createAdminClient();if(!db)return json({error:'Unavailable'},503);
+  const {data:taken,error:takenError}=await db.rpc('supplier_owner_business',{p_email:body.email.trim(),p_supplier:body.supplier_id});if(takenError)return json({error:'Unavailable'},503);
+  if(taken)return json({error:`This email already signs in to "${taken}". Use that supplier instead of creating a duplicate.`},409);
+  const token=opaqueToken();
   const {error}=await db.from('supplier_invitations').insert({supplier_id:body.supplier_id,recipient:body.email.trim().toLowerCase(),channel:'email',role:'owner',token_hash:tokenHash(token)});
   return error?json({error:'Unable to create invitation'},503):json({ok:true,url:new URL('/supplier/join/'+token,request.nextUrl.origin).toString()});
  }

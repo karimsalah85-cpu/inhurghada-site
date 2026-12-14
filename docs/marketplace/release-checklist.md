@@ -87,3 +87,5 @@ On 13 December 2026 the owner asked for suppliers to create accounts simply but 
 - Operations is emailed when an account is created and when every required document is uploaded. Suppliers are emailed on approval or when changes are needed.
 
 Apply supplier_self_signup before deploying this code. Rollback: set marketplace_enabled to false; signup then reports that it is unavailable.
+
+Duplicate prevention: one email is one owner account. The same phone number under another email is refused after email verification, whatever its format. A single office record with the proven email is reused. Admin owner invitations are refused when the email already signs in to another business, and account review flags a matching email, phone or business name. Names alone only warn, because different businesses can share one.

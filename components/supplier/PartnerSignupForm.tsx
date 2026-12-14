@@ -14,6 +14,7 @@ export default function PartnerSignupForm({arabic=false}:{arabic?:boolean}){
   wrong_code:text('That code is not correct. Check the latest email and try again.','الرمز غير صحيح. راجع أحدث رسالة وحاول مرة أخرى.'),
   expired:text('This code has expired. Send a new code.','انتهت صلاحية الرمز. أرسل رمزاً جديداً.'),
   not_allowed:text('This email address cannot be used. Contact us or use a different address.','لا يمكن استخدام هذا البريد الإلكتروني. تواصل معنا أو استخدم بريداً آخر.'),
+  duplicate:text('A business with this phone number already has an account. Sign in with the email used for that account, or contact us for help.','توجد شركة مسجلة بهذا الرقم بالفعل. سجّل الدخول بالبريد المستخدم لذلك الحساب أو تواصل معنا للمساعدة.'),
   sign_in:text('Your account is ready. Please sign in to continue.','حسابك جاهز. يرجى تسجيل الدخول للمتابعة.'),
  };
  async function post(payload:Record<string,unknown>){
