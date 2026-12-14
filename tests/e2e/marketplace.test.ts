@@ -8,12 +8,13 @@ import {marketplaceTestServer,type MarketplaceTestServer} from './marketplace-se
 import {publicInterfaceCopy} from '../../lib/public-interface-i18n';
 import {createSupplier,owner} from '../support/finance-db';
 let backend:MarketplaceTestServer,app:ChildProcess,browser:Browser,admin:BrowserContext;
-const base='http://localhost:18791';let output='';
+const port=process.env.MARKETPLACE_E2E_PORT||'18791';
+const base='http://localhost:'+port;let output='';
 beforeAll(async()=>{
  backend=await marketplaceTestServer();
  await backend.db.exec('grant all on all tables in schema public to service_role;grant all on all sequences in schema public to service_role;grant select,insert,update on public.admin_profiles,public.content_items,public.tour_availability,public.site_settings to authenticated');
  const env:NodeJS.ProcessEnv={PATH:process.env.PATH,HOME:process.env.HOME,TMPDIR:process.env.TMPDIR,NODE_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:'https://synthetic.supabase.co',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'synthetic-e2e-anon',SUPABASE_SERVICE_ROLE_KEY:'synthetic-e2e-service',RESEND_API_KEY:'synthetic-e2e-resend',MARKETPLACE_E2E_ORIGIN:backend.origin,NODE_OPTIONS:'--import '+resolve('tests/e2e/marketplace-transport.mjs')};
- app=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-p','18791'],{cwd:process.cwd(),env,stdio:['ignore','pipe','pipe']});
+ app=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-p',port],{cwd:process.cwd(),env,stdio:['ignore','pipe','pipe']});
  app.stdout?.on('data',b=>output+=b.toString());app.stderr?.on('data',b=>output+=b.toString());
  const until=Date.now()+60000;while(Date.now()<until){try{const res=await fetch(base+'/supplier/login');if(res.status===200)break;}catch{}await new Promise(r=>setTimeout(r,250));}
  browser=await chromium.launch({channel:'chrome',headless:true});admin=await browser.newContext();
@@ -134,7 +135,7 @@ for(const language of ['en','ar'] as const)it(`supplier creates an account from 
  await page.goto(base+(ar?'/ar':'/'));await page.waitForLoadState('networkidle');const reject=page.getByRole('button',{name:publicInterfaceCopy[language].reject,exact:true});if(await reject.isVisible())await reject.click();
  await page.locator('footer').getByRole('link',{name:label('Become a partner','كن شريكاً معنا'),exact:true}).click();await page.waitForURL('**/become-a-partner');
  const main=page.locator('#main-content'),shot=async(name:string)=>{for(const width of [320,390]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name+' '+width).toBe(true);}await page.screenshot({path:`output/playwright/${name}-${language}-390.png`,fullPage:true});};
- for(const [en,arabic,value] of [['Business name','اسم الشركة',business],['Your name','اسمك','Synthetic owner'],['Business email','البريد الإلكتروني للعمل',email],['Phone / WhatsApp with country code','الهاتف أو واتساب مع رمز الدولة','+12025550123'],['Where do you operate?','أين تقدم خدماتك؟','Synthetic harbour']])await main.getByLabel(label(en,arabic),{exact:true}).fill(value);
+ for(const [en,arabic,value] of [['Business name','اسم الشركة',business],['Your name','اسمك','Synthetic owner'],['Business email','البريد الإلكتروني للعمل',email],['Phone / WhatsApp with country code','الهاتف أو واتساب مع رمز الدولة',(ar?'+12025550124':'+12025550123')],['Where do you operate?','أين تقدم خدماتك؟','Synthetic harbour']])await main.getByLabel(label(en,arabic),{exact:true}).fill(value);
  await main.locator('input[name="terms"]').check();await shot('partner-signup');
  await main.getByRole('button',{name:label('Continue','متابعة'),exact:true}).click();const code=main.getByLabel(label('Verification code','رمز التحقق'),{exact:true});await code.waitFor();await shot('partner-code');
  expect((await backend.db.query('select id from auth.users where email=$1',[email])).rows).toHaveLength(0);expect((await backend.db.query('select id from public.suppliers where email=$1',[email])).rows).toHaveLength(0);

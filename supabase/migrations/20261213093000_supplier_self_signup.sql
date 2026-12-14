@@ -25,6 +25,25 @@ alter table public.supplier_signups enable row level security;
 revoke all on public.supplier_signups from public,anon,authenticated;
 grant all on public.supplier_signups to service_role;
 
+-- Compare businesses, not formatting: 01004933150, +20 100 493 3150 and 0020100... are one phone.
+create function marketplace_private.phone_key(p text) returns text language sql immutable set search_path='' as $$
+ select case when length(regexp_replace(coalesce(p,''),'[^0-9]','','g'))>=9 then right(regexp_replace(p,'[^0-9]','','g'),9) end
+$$;
+create function marketplace_private.name_key(p text) returns text language sql immutable set search_path='' as $$
+ select nullif(regexp_replace(lower(coalesce(p,'')),'[[:space:][:punct:]]','','g'),'')
+$$;
+-- The phone already belongs to a business somebody else signs in to.
+create function marketplace_private.phone_taken(p_phone text,p_email text) returns boolean language sql stable security definer set search_path='' as $$
+ select exists(select 1 from public.supplier_accounts a join public.suppliers s on s.id=a.supplier_id
+  where a.state<>'rejected' and marketplace_private.phone_key(p_phone) in (marketplace_private.phone_key(a.phone),marketplace_private.phone_key(a.verified_phone),marketplace_private.phone_key(s.phone))
+  and exists(select 1 from public.supplier_users u where u.supplier_id=a.supplier_id and u.active and u.role='owner')
+  and not exists(select 1 from public.supplier_users u join auth.users x on x.id=u.user_id where u.supplier_id=a.supplier_id and u.active and u.role='owner' and lower(x.email)=lower(p_email)))
+$$;
+-- Checked only after the applicant proved their email, so it cannot be used to probe phone numbers anonymously.
+create function public.supplier_signup_duplicate(p_hash text,p_code_hash text) returns boolean language sql stable security definer set search_path='' as $$
+ select exists(select 1 from public.supplier_signups s where s.token_hash=p_hash and s.code_hash=p_code_hash and s.expires_at>now() and marketplace_private.phone_taken(s.phone,s.email)
+  and not exists(select 1 from public.supplier_users u join auth.users x on x.id=u.user_id where lower(x.email)=s.email and u.active and u.role='owner'))
+$$;
 create function public.supplier_signup_status(p_email text) returns text language sql stable security definer set search_path='' as $$
  select case
   when not marketplace_private.enabled() then 'closed'
@@ -46,17 +65,20 @@ end $$;
 create function public.supplier_signup_complete(p_hash text,p_code_hash text,p_user uuid) returns uuid language plpgsql security definer set search_path='' as $$
 declare s public.supplier_signups;target uuid;invite uuid;
 begin
+ -- Acquire the shared completion lock before any row lock to avoid cycles
+ -- between two proven signup requests for the same email.
+ perform pg_advisory_xact_lock(hashtextextended('supplier-signup',0));
  select * into s from public.supplier_signups where token_hash=p_hash for update;
  if not found or s.expires_at<=now() or p_code_hash is null or s.code_hash<>p_code_hash then return null;end if;
  if not exists(select 1 from auth.users where id=p_user and lower(email)=s.email) then return null;end if;
  if public.supplier_signup_status(s.email)<>'open' then return null;end if;
- perform pg_advisory_xact_lock(hashtextextended('supplier-signup:'||s.email,0));
  delete from public.supplier_signups where email=s.email;
 
  -- A returning owner proved the same email: sign in, never duplicate the business.
  select u.supplier_id into target from public.supplier_users u join public.supplier_accounts a using(supplier_id)
   where u.user_id=p_user and u.active and u.role='owner' order by (a.state='approved') desc,u.joined_at limit 1;
  if target is not null then return target;end if;
+ if marketplace_private.phone_taken(s.phone,s.email) then return null;end if;
 
  -- An owner already invited, or already approved as an applicant, joins that account.
  select i.id,i.supplier_id into invite,target from public.supplier_invitations i join public.supplier_accounts a using(supplier_id)
@@ -66,6 +88,12 @@ begin
   select p.supplier_id into target from public.partner_applications p join public.supplier_accounts a on a.supplier_id=p.supplier_id
    where lower(p.email)=s.email and p.state='approved' and a.state<>'suspended' and not exists(select 1 from public.supplier_users u where u.supplier_id=p.supplier_id)
    order by p.created_at desc limit 1;
+ end if;
+ -- A business the office already lists under this proven email, when there is exactly one.
+ if target is null and (select count(*) from public.suppliers x where lower(btrim(x.email))=s.email)=1 then
+  select x.id into target from public.suppliers x where lower(btrim(x.email))=s.email and not exists(select 1 from public.supplier_users u where u.supplier_id=x.id)
+   and not exists(select 1 from public.supplier_accounts a where a.supplier_id=x.id and a.state='suspended');
+  if target is not null then insert into public.supplier_accounts(supplier_id) values(target) on conflict do nothing;end if;
  end if;
 
  if target is null then
@@ -83,6 +111,39 @@ begin
  insert into public.supplier_audit_events(supplier_id,actor,action) values(target,p_user,'account_created');
  update public.partner_applications set state='approved',supplier_id=target,reviewed_at=now(),review_reason='Applicant created a verified account' where lower(email)=s.email and state='pending';
  return target;
+end $$;
+
+-- Possible duplicates for the reviewing admin: same email, phone or business name.
+create function public.marketplace_possible_duplicates() returns jsonb language sql stable security definer set search_path='' as $$
+ select case when marketplace_private.staff('marketplace_approve') then coalesce((select jsonb_agg(jsonb_build_object('supplier_id',m.id,'name',m.name,'reason',m.reason)) from (
+  select a.supplier_id id,o.name,concat_ws(', ',
+   case when lower(btrim(coalesce(a.email,s.email)))=lower(btrim(coalesce(oa.email,o.email))) then 'email' end,
+   case when marketplace_private.phone_key(coalesce(a.phone,s.phone))=marketplace_private.phone_key(coalesce(oa.phone,o.phone)) then 'phone' end,
+   case when marketplace_private.name_key(coalesce(a.business_name,s.name))=marketplace_private.name_key(coalesce(oa.business_name,o.name)) then 'business name' end) reason
+  from public.supplier_accounts a join public.suppliers s on s.id=a.supplier_id join public.suppliers o on o.id<>s.id left join public.supplier_accounts oa on oa.supplier_id=o.id
+  where coalesce(oa.state,'')<>'rejected') m where m.reason<>''),'[]') else null end
+$$;
+-- An owner invitation must not attach a second business to an email that already has one.
+create function public.supplier_owner_business(p_email text,p_supplier uuid) returns text language sql stable security definer set search_path='' as $$
+ select coalesce(a.business_name,s.name) from public.supplier_accounts a join public.suppliers s on s.id=a.supplier_id
+  where a.supplier_id<>p_supplier and a.state<>'rejected' and exists(select 1 from public.supplier_users u join auth.users x on x.id=u.user_id where u.supplier_id=a.supplier_id and u.active and u.role='owner' and lower(x.email)=lower(btrim(p_email)))
+  limit 1
+$$;
+-- The retired application queue must reuse a business that was already prepared for the same email.
+do $$ declare definition text:=pg_get_functiondef('public.marketplace_review_partner_application(uuid,boolean,text)'::regprocedure);patched text;
+begin
+ patched:=replace(definition,'if p_approve then
+  insert into public.suppliers','if p_approve then
+  select p.supplier_id into s from public.partner_applications p join public.supplier_accounts x on x.supplier_id=p.supplier_id where lower(p.email)=lower(a.email) and p.state=''approved'' and x.state not in (''rejected'',''suspended'') order by p.created_at limit 1;
+ end if;
+ if p_approve and s is null then
+  insert into public.suppliers');
+ if patched=definition or position('elsif' in patched)>0 then raise exception 'Unexpected partner review function';end if;
+ patched:=replace(patched,' else
+  if coalesce(length(btrim(p_reason)),0)',' elsif not p_approve then
+  if coalesce(length(btrim(p_reason)),0)');
+ if position('elsif not p_approve' in patched)=0 then raise exception 'Unexpected partner review function';end if;
+ execute patched;
 end $$;
 
 -- True once, when terms and every required document are in and waiting for review.
@@ -112,7 +173,9 @@ end $$;
 create trigger guard_unreviewed_assignment before insert or update of supplier_id on public.booking_assignments for each row execute function marketplace_private.guard_unreviewed_supplier();
 create trigger guard_unreviewed_request before insert or update of supplier_id on public.supplier_booking_requests for each row execute function marketplace_private.guard_unreviewed_supplier();
 
-revoke all on function marketplace_private.activate_self_registered(),marketplace_private.guard_unreviewed_supplier() from public,anon,authenticated;
-revoke all on function public.supplier_signup_status(text),public.supplier_signup_verify(text,text),public.supplier_signup_complete(text,text,uuid),public.supplier_ready_for_review(uuid) from public,anon,authenticated;
-grant execute on function public.supplier_signup_status(text),public.supplier_signup_verify(text,text),public.supplier_signup_complete(text,text,uuid),public.supplier_ready_for_review(uuid) to service_role;
+revoke all on function marketplace_private.activate_self_registered(),marketplace_private.guard_unreviewed_supplier(),marketplace_private.phone_key(text),marketplace_private.name_key(text),marketplace_private.phone_taken(text,text) from public,anon,authenticated;
+revoke all on function public.marketplace_possible_duplicates() from public,anon;
+grant execute on function public.marketplace_possible_duplicates() to authenticated;
+revoke all on function public.supplier_signup_duplicate(text,text),public.supplier_owner_business(text,uuid),public.supplier_signup_status(text),public.supplier_signup_verify(text,text),public.supplier_signup_complete(text,text,uuid),public.supplier_ready_for_review(uuid) from public,anon,authenticated;
+grant execute on function public.supplier_signup_duplicate(text,text),public.supplier_owner_business(text,uuid),public.supplier_signup_status(text),public.supplier_signup_verify(text,text),public.supplier_signup_complete(text,text,uuid),public.supplier_ready_for_review(uuid) to service_role;
 commit;

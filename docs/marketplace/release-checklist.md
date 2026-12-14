@@ -87,3 +87,9 @@ On 13 December 2026 the owner asked for suppliers to create accounts simply but 
 - Operations is emailed when an account is created and when every required document is uploaded. Suppliers are emailed on approval or when changes are needed.
 
 Apply supplier_self_signup before deploying this code. Rollback: set marketplace_enabled to false; signup then reports that it is unavailable.
+
+## Self-signup release review (14 December 2026)
+
+The release candidate includes phone-format duplicate checks after email proof, reuse of a uniquely matched existing business under the verified email, duplicate warnings for authorized reviewers, and protection against inviting an owner email into a second business. Supplier signup completion takes its shared advisory lock before locking signup rows, so concurrent completions cannot form an inverted row/advisory-lock cycle. Existing production supplier accounts are preserved; `self_registered` defaults to false for them.
+
+Apply `20261213093000_supplier_self_signup.sql` before deploying the self-signup UI. Verify the signup table has RLS and no anon/authenticated access, and all signup completion/proof functions are service-role-only. Public Supabase signup stays disabled. Validate both EN/AR footer -> email proof -> pending setup -> private documents -> admin review workflows with synthetic providers; actual inbox receipt is verified separately for a named supplier. No test signup is sent to a real inbox during release checks.

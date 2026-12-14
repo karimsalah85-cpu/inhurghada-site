@@ -14,7 +14,7 @@ import {supplierTermsVersion} from '@/lib/supplier-terms';
 const signupCookie='drs_supplier_signup';
 const startSchema=z.object({action:z.literal('start'),business_name:z.string().trim().min(2).max(160),contact_name:z.string().trim().min(2).max(120),email:z.string().trim().email().max(180).transform(value=>value.toLowerCase()),phone:z.string().trim().min(7).max(40),supplier_type:z.enum(['boat','vehicle','diving','activities']),destination:z.string().trim().min(2).max(160),language:z.enum(['en','ar']),terms:z.literal(true),website:z.string().max(200).optional()}).strict();
 const verifySchema=z.object({action:z.literal('verify'),code:z.string().regex(/^\d{6}$/)}).strict();
-type Reason='invalid'|'origin'|'unavailable'|'rate_limited'|'staff_session'|'wrong_code'|'expired'|'not_allowed'|'sign_in';
+type Reason='invalid'|'origin'|'unavailable'|'rate_limited'|'staff_session'|'wrong_code'|'expired'|'not_allowed'|'duplicate'|'sign_in';
 const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'};
 const ok=(body:Record<string,unknown>={})=>NextResponse.json({ok:true,...body},{headers});
 const fail=(error:Reason,status:number)=>NextResponse.json({error},{status,headers});
@@ -62,6 +62,8 @@ export async function POST(request:NextRequest){
  if(proof!=='ok')return proof==='wrong'?fail('wrong_code',400):fail('expired',410);
  const {data:signup}=await db.from('supplier_signups').select('email').eq('token_hash',hash).maybeSingle();if(!signup)return fail('expired',410);
  const {data:status}=await db.rpc('supplier_signup_status',{p_email:signup.email});if(status!=='open')return fail('not_allowed',403);
+ const {data:duplicate,error:duplicateError}=await db.rpc('supplier_signup_duplicate',{p_hash:hash,p_code_hash:codeHash});if(duplicateError)return fail('unavailable',503);
+ if(duplicate)return fail('duplicate',409);
  // Creates the Auth user on the server only now that the code is proven; sends no email.
  const {data:link,error:linkError}=await db.auth.admin.generateLink({type:'magiclink',email:signup.email});
  if(linkError||!link.user||!link.properties?.hashed_token){console.error('Supplier signup user could not be created',linkError?.code);return fail('unavailable',503);}

@@ -1,6 +1,6 @@
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {NextRequest} from 'next/server';
-const state=vi.hoisted(()=>({status:'open',proof:'ok',limit:true,staff:false,insert:vi.fn(),mail:vi.fn(),generate:vi.fn(),verifyOtp:vi.fn(),notify:vi.fn()}));
+const state=vi.hoisted(()=>({status:'open',proof:'ok',limit:true,staff:false,duplicate:false,insert:vi.fn(),mail:vi.fn(),generate:vi.fn(),verifyOtp:vi.fn(),notify:vi.fn()}));
 vi.mock('@/lib/marketplace',()=>({marketplaceEnabled:async()=>true}));
 vi.mock('@/lib/marketplace-security',async()=>({...await vi.importActual<object>('@/lib/marketplace-security'),supplierRateLimit:async()=>state.limit}));
 vi.mock('@/lib/booking-service',()=>({sendBookingEmail:state.mail}));
@@ -8,12 +8,12 @@ vi.mock('@/lib/supplier-onboarding-mail',()=>({notifyAccountCreated:state.notify
 vi.mock('@/lib/admin-auth',()=>({getActiveAdminProfile:async()=>state.staff?{id:'staff'}:null}));
 vi.mock('@/utils/supabase/server',()=>({createClient:async()=>({auth:{getUser:async()=>({data:{user:state.staff?{id:'staff'}:null}}),verifyOtp:state.verifyOtp}})}));
 vi.mock('@/utils/supabase/admin',()=>({createAdminClient:()=>({
- rpc:async(name:string)=>({data:name==='supplier_signup_status'?state.status:name==='supplier_signup_verify'?state.proof:'supplier-id',error:null}),auth:{admin:{generateLink:state.generate}},
+ rpc:async(name:string)=>({data:name==='supplier_signup_status'?state.status:name==='supplier_signup_verify'?state.proof:name==='supplier_signup_duplicate'?state.duplicate:'supplier-id',error:null}),auth:{admin:{generateLink:state.generate}},
  from:()=>({insert:state.insert,delete:()=>({lt:async()=>({error:null})}),select:()=>({eq:()=>({maybeSingle:async()=>({data:{email:'new@example.test'}}),eq:()=>({eq:async()=>({count:0})})})})})})}));
 import {POST} from '@/app/api/partner-signup/route';
 const details={action:'start',business_name:'Synthetic boats',contact_name:'Synthetic owner',email:'New@Example.test',phone:'+12025550123',supplier_type:'boat',destination:'Synthetic harbour',language:'en',terms:true};
 const call=(body:unknown,headers:Record<string,string>={})=>POST(new NextRequest('https://example.test/api/partner-signup',{method:'POST',headers:{Origin:'https://example.test',...headers},body:JSON.stringify(body)}));
-beforeEach(()=>{vi.clearAllMocks();vi.stubEnv('VERCEL_ENV','production');Object.assign(state,{status:'open',proof:'ok',limit:true,staff:false});state.insert.mockResolvedValue({error:null});state.mail.mockResolvedValue({success:true});state.verifyOtp.mockResolvedValue({error:null});state.generate.mockResolvedValue({data:{user:{id:'user'},properties:{hashed_token:'hash',verification_type:'signup'}},error:null});});
+beforeEach(()=>{vi.clearAllMocks();vi.stubEnv('VERCEL_ENV','production');Object.assign(state,{status:'open',proof:'ok',limit:true,staff:false,duplicate:false});state.insert.mockResolvedValue({error:null});state.mail.mockResolvedValue({success:true});state.verifyOtp.mockResolvedValue({error:null});state.generate.mockResolvedValue({data:{user:{id:'user'},properties:{hashed_token:'hash',verification_type:'signup'}},error:null});});
 afterEach(()=>vi.unstubAllEnvs());
 const cookie={cookie:'drs_supplier_signup='+'a'.repeat(43)};
 it('emails a code and stores only its hash, without creating a user',async()=>{
@@ -30,5 +30,6 @@ it('rejects cross-origin, preview, incomplete, polluted, limited and staff-sessi
 it('creates the user only after a correct code and uses the token type Supabase returns',async()=>{
  for(const [proof,error] of [['wrong','wrong_code'],['expired','expired']]){state.proof=proof;expect(await (await call({action:'verify',code:'123456'},cookie)).json()).toEqual({error});}
  expect((await call({action:'verify',code:'123456'})).status).toBe(410);expect(state.generate).not.toHaveBeenCalled();
- state.proof='ok';const response=await call({action:'verify',code:'123456'},cookie);expect(await response.json()).toEqual({ok:true,supplier_id:'supplier-id'});expect(state.verifyOtp).toHaveBeenCalledWith({token_hash:'hash',type:'signup'});expect(state.notify).toHaveBeenCalledOnce();
+ state.proof='ok';state.duplicate=true;expect(await (await call({action:'verify',code:'123456'},cookie)).json()).toEqual({error:'duplicate'});expect(state.generate).not.toHaveBeenCalled();state.duplicate=false;
+ const response=await call({action:'verify',code:'123456'},cookie);expect(await response.json()).toEqual({ok:true,supplier_id:'supplier-id'});expect(state.verifyOtp).toHaveBeenCalledWith({token_hash:'hash',type:'signup'});expect(state.notify).toHaveBeenCalledOnce();
 });
