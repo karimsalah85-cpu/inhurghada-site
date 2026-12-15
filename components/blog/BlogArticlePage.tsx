@@ -11,6 +11,7 @@ import BlogBody from "@/components/blog/BlogBody";
 import { relatedBlogPosts } from "@/lib/related-blog-posts";
 import { absoluteUrl, blogMetaTitle, pageMetadata, siteName } from "@/lib/seo";
 import { localePath } from "@/lib/i18n";
+import { cardPriceUnit } from "@/lib/tour-card-details";
 import { localizeTour } from "@/lib/tour-localization";
 import TrackedExternalLink from "@/components/analytics/TrackedExternalLink";
 import { whatsappUrl } from "@/lib/contact";
@@ -20,36 +21,36 @@ type BlogLocale = "en" | "de" | "ru" | "ar" | "pl" | "zh" | "it";
 type PageProps = { params: Promise<{ slug: string }> };
 
 const blogArticleCopy: Record<BlogLocale, {
-  home: string; blog: string; bookExperience: string; viewDetails: string; from: string; perPerson: string;
+  home: string; blog: string; bookExperience: string; viewDetails: string; from: string;
   faqHeading: string; whatsapp: string; moreGuides: string; dateLocale: string;
 }> = {
   en: {
     home: "Home", blog: "Blog", bookExperience: "Book the experience", viewDetails: "View details →",
-    from: "From", perPerson: "per person", faqHeading: "Frequently asked questions", whatsapp: "Ask us on WhatsApp", moreGuides: "More guides", dateLocale: "en-US",
+    from: "From", faqHeading: "Frequently asked questions", whatsapp: "Ask us on WhatsApp", moreGuides: "More guides", dateLocale: "en-US",
   },
   ar: {
     home: "الرئيسية", blog: "المدونة", bookExperience: "احجز التجربة", viewDetails: "عرض التفاصيل ←",
-    from: "ابتداءً من", perPerson: "للشخص", faqHeading: "الأسئلة الشائعة", whatsapp: "تواصل معنا عبر واتساب", moreGuides: "المزيد من الأدلة", dateLocale: "ar-EG",
+    from: "ابتداءً من", faqHeading: "الأسئلة الشائعة", whatsapp: "تواصل معنا عبر واتساب", moreGuides: "المزيد من الأدلة", dateLocale: "ar-EG",
   },
   de: {
     home: "Startseite", blog: "Blog", bookExperience: "Erlebnis buchen", viewDetails: "Details ansehen →",
-    from: "Ab", perPerson: "pro Person", faqHeading: "Häufig gestellte Fragen", whatsapp: "Frag uns auf WhatsApp", moreGuides: "Weitere Reiseführer", dateLocale: "de-DE",
+    from: "Ab", faqHeading: "Häufig gestellte Fragen", whatsapp: "Frag uns auf WhatsApp", moreGuides: "Weitere Reiseführer", dateLocale: "de-DE",
   },
   ru: {
     home: "Главная", blog: "Блог", bookExperience: "Забронировать", viewDetails: "Подробнее →",
-    from: "От", perPerson: "за человека", faqHeading: "Часто задаваемые вопросы", whatsapp: "Написать нам в WhatsApp", moreGuides: "Больше гидов", dateLocale: "ru-RU",
+    from: "От", faqHeading: "Часто задаваемые вопросы", whatsapp: "Написать нам в WhatsApp", moreGuides: "Больше гидов", dateLocale: "ru-RU",
   },
   pl: {
     home: "Strona główna", blog: "Blog", bookExperience: "Zarezerwuj atrakcję", viewDetails: "Zobacz szczegóły →",
-    from: "Od", perPerson: "za osobę", faqHeading: "Najczęściej zadawane pytania", whatsapp: "Napisz do nas na WhatsApp", moreGuides: "Więcej poradników", dateLocale: "pl-PL",
+    from: "Od", faqHeading: "Najczęściej zadawane pytania", whatsapp: "Napisz do nas na WhatsApp", moreGuides: "Więcej poradników", dateLocale: "pl-PL",
   },
   zh: {
     home: "首页", blog: "博客", bookExperience: "预订体验", viewDetails: "查看详情 →",
-    from: "起价", perPerson: "每人", faqHeading: "常见问题", whatsapp: "通过 WhatsApp 联系我们", moreGuides: "更多指南", dateLocale: "zh-CN",
+    from: "起价", faqHeading: "常见问题", whatsapp: "通过 WhatsApp 联系我们", moreGuides: "更多指南", dateLocale: "zh-CN",
   },
   it: {
     home: "Home", blog: "Blog", bookExperience: "Prenota l'esperienza", viewDetails: "Vedi i dettagli →",
-    from: "Da", perPerson: "a persona", faqHeading: "Domande frequenti", whatsapp: "Scrivici su WhatsApp", moreGuides: "Altre guide", dateLocale: "it-IT",
+    from: "Da", faqHeading: "Domande frequenti", whatsapp: "Scrivici su WhatsApp", moreGuides: "Altre guide", dateLocale: "it-IT",
   },
 };
 
@@ -139,7 +140,7 @@ export async function LocalizedBlogArticle({ params, locale = "en" }: PageProps 
               {relatedTours.map((tour) => (
                 <Link key={tour.slug} href={localePath(locale, `/tours/${tour.slug}`)} className="rounded-2xl bg-white p-4 shadow-sm">
                   <p className="font-bold">{tour.title}</p>
-                  <p className="mt-1 text-sm text-muted">{copy.from} {tour.originalPrice && Number(tour.originalPrice) > Number(tour.price) ? <span className="mr-1 line-through text-muted">${tour.originalPrice}</span> : null}${tour.price} {copy.perPerson}</p>
+                  <p className="mt-1 text-sm text-muted">{copy.from} {tour.originalPrice && Number(tour.originalPrice) > Number(tour.price) ? <span className="mr-1 line-through text-muted">${tour.originalPrice}</span> : null}${tour.price} {cardPriceUnit(tour.priceUnit, locale)}</p>
                   <span className="mt-2 inline-block text-sm font-bold text-ocean-dark">{copy.viewDetails}</span>
                 </Link>
               ))}
