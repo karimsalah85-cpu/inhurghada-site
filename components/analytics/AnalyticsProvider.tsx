@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
-import { usePathname } from "next/navigation";
+import { usePublicPathname } from "@/lib/use-public-pathname";
 import { captureLandingAttribution, consentStorageKey, openPrivacySettingsEvent, trackEvent, type ConsentPreferences, updateGoogleConsent } from "@/lib/analytics";
 import { useSiteSettings } from "@/components/settings/SiteSettingsContext";
 import { publicInterfaceCopy } from "@/lib/public-interface-i18n";
@@ -14,7 +14,7 @@ const pixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID;
 const adsId = process.env.NEXT_PUBLIC_GOOGLE_ADS_CONVERSION_ID;
 
 export default function AnalyticsProvider() {
-  const pathname = usePathname();
+  const pathname = usePublicPathname();
   const privateRoute = ["/supplier", "/ticket", "/waiver"].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
   const [preferences, setPreferences] = useState<ConsentPreferences | null>(null);
   // Wait for the stored choice, so returning visitors never see the banner flash.

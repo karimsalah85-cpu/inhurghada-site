@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ChevronDown, Heart, Menu, ShoppingCart, X } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { usePublicPathname } from "@/lib/use-public-pathname";
 import { useEffect, useRef, useState } from "react";
 import { currencies, languages, useSiteSettings } from "@/components/settings/SiteSettingsContext";
 import { trackEvent } from "@/lib/analytics";
@@ -21,7 +21,7 @@ const savedTripsLabels = { en: "Saved trips", ar: "الرحلات المحفوظ
 
 export default function Navbar() {
 
-  const pathname = usePathname();
+  const pathname = usePublicPathname();
   // The mobile menu remembers the page it was opened on, so any route change closes it.
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const open = menuPath === pathname;

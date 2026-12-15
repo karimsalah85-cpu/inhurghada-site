@@ -5,6 +5,7 @@ import { locales } from "@/lib/i18n";
 import { destinationGuideMeta, localizedCategoryDescription, localizedHubMeta } from "@/lib/localized-page-meta";
 import { notFoundHtml } from "@/lib/not-found-html";
 import { normalizeMetaDescription, normalizeMetaTitle } from "@/lib/seo";
+import { normalizePublicPathname } from "@/lib/use-public-pathname";
 import { sortFeaturedTours } from "@/lib/tour-order";
 
 const translated = locales.filter((locale) => locale !== "en");
@@ -44,5 +45,12 @@ describe("featured order", () => {
     const sorted = sortFeaturedTours(tours);
     expect(sorted[0].slug).toBe("orange-bay");
     expect(sorted).toHaveLength(tours.length);
+  });
+});
+
+describe("public pathname", () => {
+  it("treats the regenerated homepage path as the homepage", () => {
+    expect(["/index", "", null, "/"].map(normalizePublicPathname)).toEqual(["/", "/", "/", "/"]);
+    expect(normalizePublicPathname("/ar/tours")).toBe("/ar/tours");
   });
 });

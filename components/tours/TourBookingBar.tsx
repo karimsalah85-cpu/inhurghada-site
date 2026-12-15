@@ -3,7 +3,7 @@
 import { useTourPricing } from "@/components/tours/TourPricingContext";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePublicPathname } from "@/lib/use-public-pathname";
 import { Calendar, MessageCircle } from "lucide-react";
 import { useSiteSettings } from "@/components/settings/SiteSettingsContext";
 import { trackEvent } from "@/lib/analytics";
@@ -17,7 +17,7 @@ import type { Tour } from "@/data/tours";
  */
 export default function TourBookingBar({ slug, title, price, currency }: { slug: string; title: string; price: string; currency?: Tour["currency"] }) {
   const selection = useTourPricing();
-  const pathname = usePathname();
+  const pathname = usePublicPathname();
   const { t, formatPrice } = useSiteSettings();
   const [isFormVisible, setIsFormVisible] = useState(false);
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePublicPathname } from "@/lib/use-public-pathname";
 import { localeFromPathname, localeSwitchPath } from "@/lib/i18n";
 import { fetchSiteContent } from "@/lib/site-content-client";
 
@@ -94,7 +94,7 @@ const translations: Record<Language, Record<string, string>> = {
 const SiteSettingsContext = createContext<SiteSettings | null>(null);
 
 export function SiteSettingsProvider({ children, initialLanguage }: { children: React.ReactNode; initialLanguage?: Language }) {
-  const pathname = usePathname();
+  const pathname = usePublicPathname();
   const [language, setLanguage] = useState<Language>(() => initialLanguage ?? localeFromPathname(pathname));
   const [publicSettings, setPublicSettings] = useState<Record<string, unknown>>({});
 

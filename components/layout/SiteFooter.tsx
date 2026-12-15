@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePublicPathname } from "@/lib/use-public-pathname";
 import SocialLinks from "@/components/layout/SocialLinks";
 import { useSiteSettings } from "@/components/settings/SiteSettingsContext";
 import { openPrivacySettingsEvent, trackEvent } from "@/lib/analytics";
@@ -30,7 +30,7 @@ const hiddenPrefixes = ["/admin", "/supplier", "/ticket", "/waiver"];
 const linkClass = "flex min-h-9 items-center transition hover:text-white";
 
 export default function SiteFooter() {
-  const pathname = usePathname();
+  const pathname = usePublicPathname();
   const { language, t } = useSiteSettings();
   if (hiddenPrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) return null;
   const copy = footerCopy[language];

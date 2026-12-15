@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { usePublicPathname } from "@/lib/use-public-pathname";
 import { ArrowRight, Calendar, Car, Compass, MapPin, MessageCircle, Search, Ticket, Users, X } from "lucide-react";
 import { useSiteSettings } from "@/components/settings/SiteSettingsContext";
 import { trackEvent } from "@/lib/analytics";
@@ -18,7 +19,7 @@ function currentTourSlug(pathname: string, language: Locale) {
 }
 
 export default function BottomNav() {
-  const pathname = usePathname();
+  const pathname = usePublicPathname();
   const router = useRouter();
   const { language, t } = useSiteSettings();
   const [isPlanOpen, setIsPlanOpen] = useState(false);

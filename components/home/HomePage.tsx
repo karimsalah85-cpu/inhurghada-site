@@ -3,7 +3,7 @@
 import ReferralProgramInfo from "@/components/referral/ReferralProgramInfo";
 import { startTimeChoices } from "@/lib/tour-times";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -38,14 +38,6 @@ function readUrlQuery(): { search: string; date: string | null; guests: string |
   return { search: params.get("search") ?? "", date: params.get("date"), guests: params.get("guests") };
 }
 
-export default function Home({ initialTours }: { initialTours: Tour[] }) {
-  return (
-    <Suspense fallback={<main className="min-h-screen bg-white" />}>
-      <HomeContent initialTours={initialTours} />
-    </Suspense>
-  );
-}
-
 // Homepage destination cards lead with a water/tour photo. Destination pages keep
 // their own hero image from lib/destinations.ts.
 const homeDestinationCardImages: Partial<Record<string, string>> = {
@@ -53,7 +45,7 @@ const homeDestinationCardImages: Partial<Record<string, string>> = {
   jeddah: "/images/owned/jeddah-bayada-family-snorkeling.jpg",
 };
 
-function HomeContent({ initialTours }: { initialTours: Tour[] }) {
+export default function HomePage({ initialTours }: { initialTours: Tour[] }) {
   const { t, language, currency, formatPrice, convertPrice } = useSiteSettings();
   const homePath = localePath(language);
   const de = language === "de";
