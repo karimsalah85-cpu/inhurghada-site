@@ -1,6 +1,7 @@
 import type { Locale } from "@/lib/i18n";
 
 const units = {
+  "per private boat": { en: "per private boat", ar: "للقارب الخاص", de: "pro Privatboot", ru: "за частную лодку", pl: "za prywatną łódź", zh: "每艘私人船", it: "a barca privata" },
   "per person": { en: "per person", ar: "للشخص", de: "pro Person", ru: "за человека", pl: "za osobę", zh: "每人", it: "a persona" },
   "per vehicle": { en: "per vehicle", ar: "للمركبة", de: "pro Fahrzeug", ru: "за автомобиль", pl: "za pojazd", zh: "每辆车", it: "a veicolo" },
   "per day": { en: "per day", ar: "لليوم", de: "pro Tag", ru: "за день", pl: "za dzień", zh: "每天", it: "al giorno" },
