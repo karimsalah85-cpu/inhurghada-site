@@ -11,6 +11,7 @@ import { destinationGuideMeta, localizedCategoryDescription, localizedDestinatio
 import { dictionaries, isLocale, languageAlternates, localeOg, localePath, locales } from "@/lib/i18n";
 import {
   absoluteUrl,
+  blogMetaTitle,
   defaultSocialImage,
   localizedDefaultDescriptions,
   normalizeMetaDescription,
@@ -107,7 +108,7 @@ export async function generateMetadata({ params }: LocalizedPageProps): Promise<
   const destinationCopy = kind === "destination" ? destinationCopyByLocale[path[1] as DestinationSlug]?.[locale] : undefined;
   const categoryDestination = category ? getDestination(path[0]) : undefined;
   const categoryDestinationName = localizedDestinationName(path[0], locale, categoryDestination?.name);
-  const title = tour ? tour.seoTitle || tour.title : blogPost ? `${blogPost.title} | ${siteName}` : category ? `${categoryLabels[locale][category.slug]} · ${categoryDestinationName} | ${siteName}` : destinationCopy?.title || hubMeta?.title || titles[kind || "home"];
+  const title = tour ? tour.seoTitle || tour.title : blogPost ? blogMetaTitle(blogPost.title) : category ? `${categoryLabels[locale][category.slug]} · ${categoryDestinationName} | ${siteName}` : destinationCopy?.title || hubMeta?.title || titles[kind || "home"];
   const germanSeoDescriptions: Record<string, string> = {
     home: "Ausflüge Hurghada direkt beim lokalen Anbieter buchen: Hurghada Bootstour, Quad Tour Hurghada, Orange Bay Hurghada Tickets und Flughafentransfer Hurghada.",
     "orange-bay": "Orange Bay Hurghada Tickets für eine ganztägige Hurghada Bootstour mit Schnorcheln, Mittagessen, Inselaufenthalt und Hoteltransfer buchen.",

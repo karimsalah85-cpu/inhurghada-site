@@ -92,6 +92,12 @@ export function normalizeMetaTitle(value: string, locale: "en" | "ar" | "de" | "
   return shortenMetadata(title.replace(/[|,:;–—-]+$/u, "").trim(), 58);
 }
 
+/** Adds the brand to an article title only when it fits without being cut off. */
+export function blogMetaTitle(title: string) {
+  const branded = `${title} | ${siteName}`;
+  return branded.length <= 58 ? branded : title;
+}
+
 /** Makes short or inherited descriptions useful while capping them at a search-friendly length. */
 export function normalizeMetaDescription(
   value: string,

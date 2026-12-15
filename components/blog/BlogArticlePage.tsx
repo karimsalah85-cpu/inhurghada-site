@@ -9,8 +9,9 @@ import { blogPath } from "@/lib/blog-languages";
 import BlogInlineText from "@/components/blog/BlogInlineText";
 import BlogBody from "@/components/blog/BlogBody";
 import { relatedBlogPosts } from "@/lib/related-blog-posts";
-import { absoluteUrl, pageMetadata, siteName } from "@/lib/seo";
+import { absoluteUrl, blogMetaTitle, pageMetadata, siteName } from "@/lib/seo";
 import { localePath } from "@/lib/i18n";
+import { localizeTour } from "@/lib/tour-localization";
 import TrackedExternalLink from "@/components/analytics/TrackedExternalLink";
 import { whatsappUrl } from "@/lib/contact";
 
@@ -60,7 +61,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug } = await params;
   const post = (await getLiveBlogPosts()).find((item) => item.slug === slug);
   if (!post) return {};
-  return { ...pageMetadata({ title: `${post.title} | Daily Red Sea`, description: post.metaDescription, path: blogPath(post.slug), image: post.heroImage }), alternates: { canonical: blogPath(post.slug), languages: blogLanguageAlternates(post.slug) } };
+  return { ...pageMetadata({ title: blogMetaTitle(post.title), description: post.metaDescription, path: blogPath(post.slug), image: post.heroImage }), alternates: { canonical: blogPath(post.slug), languages: blogLanguageAlternates(post.slug) } };
 }
 
 export async function LocalizedBlogArticle({ params, locale = "en" }: PageProps & { locale?: BlogLocale }) {
@@ -73,7 +74,7 @@ export async function LocalizedBlogArticle({ params, locale = "en" }: PageProps 
   const hasGuideLinks = [post.intro, ...post.sections.flatMap((section) => section.body)].some((text) => /\]\([^)]*\/blog\//.test(text));
   const guides = hasGuideLinks ? [] : relatedBlogPosts(rawPost, posts, locale).map((guide) => localizeBlogPost(guide, locale));
 
-  const relatedTours = post.relatedTourSlugs.map((tourSlug) => tours.find((tour) => tour.slug === tourSlug)).filter(Boolean) as typeof tours;
+  const relatedTours = post.relatedTourSlugs.map((tourSlug) => tours.find((tour) => tour.slug === tourSlug)).filter((tour) => tour !== undefined).map((tour) => localizeTour(tour, locale));
 
   const schema = {
     "@context": "https://schema.org",

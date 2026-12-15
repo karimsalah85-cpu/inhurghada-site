@@ -9,6 +9,7 @@ import { blogLanguageAlternates, localizeBlogPost } from "@/lib/blog-localizatio
 import { germanBlogTranslations } from "@/lib/blog-localization-de";
 import { russianBlogTranslations } from "@/lib/blog-localization-ru";
 import { localeSwitchPath } from "@/lib/i18n";
+import { blogMetaTitle } from "@/lib/seo";
 
 const bySlug = new Map(blogPosts.map((post) => [post.slug, post]));
 const text = (post: { intro?: string; sections?: { heading: string; body: string[] }[]; faqs?: { question: string; answer: string }[] }) =>
@@ -82,5 +83,12 @@ describe("article formatting", () => {
       for (const [, href] of renderToStaticMarkup(<BlogInlineText text={line} />).matchAll(/href="\/blog\/([^"]+)"/g)) if (!bySlug.has(href)) broken.add(href);
     }
     expect([...broken]).toEqual([]);
+  });
+});
+
+describe("article titles", () => {
+  it("keeps the brand only when it fits in full", () => {
+    expect(blogMetaTitle("Температура воды в Хургаде по месяцам")).toBe("Температура воды в Хургаде по месяцам | Daily Red Sea");
+    expect(blogMetaTitle("Orange Bay Hurghada: Welcher Ausflug lohnt sich?")).toBe("Orange Bay Hurghada: Welcher Ausflug lohnt sich?");
   });
 });

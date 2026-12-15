@@ -76,12 +76,14 @@ export default function Navbar() {
         className="
         mx-auto
         flex
-        max-w-7xl
+        max-w-[1600px]
         items-center
         justify-between
         px-3
         py-2.5
         sm:px-8
+        xl:px-4
+        2xl:px-8
         "
       >
 
@@ -139,7 +141,7 @@ export default function Navbar() {
             width={633}
             height={98}
             priority
-            className="h-auto w-[264px]"
+            className="h-auto w-[176px] 2xl:w-[264px]"
           />
         </Link>
 
@@ -158,7 +160,8 @@ export default function Navbar() {
         >
 
           <div className="flex items-center gap-1 rounded-2xl bg-surface-muted/80 p-1">
-          <NavLink href={localePath(language)} active={pathname === localePath(language)}>
+          {/* The wordmark links home too, so laptops drop this item to make room. */}
+          <NavLink href={localePath(language)} active={pathname === localePath(language)} className="hidden 2xl:block">
             {t("home")}
           </NavLink>
 
@@ -176,10 +179,6 @@ export default function Navbar() {
             {t("transfers")}
           </NavLink>
 
-          <NavLink href={localePath(language, "/booking")} active={pathname === localePath(language, "/booking")}>
-            {t("booking")}
-          </NavLink>
-
           </div>
 
 
@@ -190,8 +189,11 @@ export default function Navbar() {
             rounded-full
             bg-gradient-to-r from-cta to-cta-dark
             whitespace-nowrap
-            px-5
+            px-4
             py-2.5
+            text-sm
+            2xl:px-5
+            2xl:text-base
             font-semibold
             text-white
             shadow-lg shadow-cta/20
@@ -589,10 +591,12 @@ function NavLink({
   href,
   children,
   active = false,
+  className = "",
 }:{
   href:string;
   children:React.ReactNode;
   active?: boolean;
+  className?: string;
 }) {
 
   return (
@@ -600,7 +604,7 @@ function NavLink({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold transition ${active ? "bg-white text-brand-navy shadow-sm" : "text-ink hover:bg-brand-navy-tint hover:text-brand-navy"}`}
+      className={`whitespace-nowrap rounded-xl px-2.5 py-2 text-sm font-semibold transition 2xl:px-3 ${className} ${active ? "bg-white text-brand-navy shadow-sm" : "text-ink hover:bg-brand-navy-tint hover:text-brand-navy"}`}
     >
 
       {children}
