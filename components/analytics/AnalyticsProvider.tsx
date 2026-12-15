@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { usePathname } from "next/navigation";
-import { captureLandingAttribution, consentStorageKey, trackEvent, type ConsentPreferences, updateGoogleConsent } from "@/lib/analytics";
+import { captureLandingAttribution, consentStorageKey, openPrivacySettingsEvent, trackEvent, type ConsentPreferences, updateGoogleConsent } from "@/lib/analytics";
 import { useSiteSettings } from "@/components/settings/SiteSettingsContext";
 import { publicInterfaceCopy } from "@/lib/public-interface-i18n";
 import { captureReferralAttribution } from "@/lib/referral-attribution";
@@ -17,6 +17,9 @@ export default function AnalyticsProvider() {
   const pathname = usePathname();
   const privateRoute = ["/supplier", "/ticket", "/waiver"].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
   const [preferences, setPreferences] = useState<ConsentPreferences | null>(null);
+  // Wait for the stored choice, so returning visitors never see the banner flash.
+  const [consentChecked, setConsentChecked] = useState(false);
+  const [reopened, setReopened] = useState(false);
   const isInitialPath = useRef(true);
   const hasConfiguredAfterConsent = useRef(false);
 
@@ -28,9 +31,15 @@ export default function AnalyticsProvider() {
     const hadReferral = new URLSearchParams(window.location.search).has("ref");
     captureReferralAttribution();
     if (hadReferral) trackEvent("referral_link_opened");
-    const timeout = window.setTimeout(() => setPreferences(stored), 0);
+    const timeout = window.setTimeout(() => { setPreferences(stored); setConsentChecked(true); }, 0);
     return () => window.clearTimeout(timeout);
   }, [privateRoute]);
+
+  useEffect(() => {
+    const reopen = () => setReopened(true);
+    window.addEventListener(openPrivacySettingsEvent, reopen);
+    return () => window.removeEventListener(openPrivacySettingsEvent, reopen);
+  }, []);
 
   useEffect(() => {
     if(privateRoute) return;
@@ -63,6 +72,7 @@ export default function AnalyticsProvider() {
   function save(next: ConsentPreferences) {
     localStorage.setItem(consentStorageKey, JSON.stringify(next));
     setPreferences(next);
+    setReopened(false);
   }
 
   if(privateRoute) return null;
@@ -72,14 +82,38 @@ export default function AnalyticsProvider() {
     {googleTagId ? <Script id="google-tag" src={`https://www.googletagmanager.com/gtag/js?id=${googleTagId}`} strategy="afterInteractive" /> : null}
     {preferences?.analytics && gtmId ? <Script id="google-tag-manager" src={`https://www.googletagmanager.com/gtm.js?id=${gtmId}`} strategy="afterInteractive" /> : null}
     {preferences?.marketing && pixelId ? <Script id="meta-pixel" strategy="afterInteractive">{`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${pixelId}');fbq('track','PageView');`}</Script> : null}
-    {!preferences ? <CookieBanner onSave={save} /> : null}
+    {consentChecked && (!preferences || reopened) ? <CookieBanner initial={preferences} onSave={save} /> : null}
   </>;
 }
 
-function CookieBanner({ onSave }: { onSave: (preferences: ConsentPreferences) => void }) {
+function CookieBanner({ initial, onSave }: { initial: ConsentPreferences | null; onSave: (preferences: ConsentPreferences) => void }) {
   const { language } = useSiteSettings();
   const copy = publicInterfaceCopy[language];
-  const [analytics, setAnalytics] = useState(true);
-  const [marketing, setMarketing] = useState(false);
-  return <section role="region" aria-labelledby="cookie-preferences-title" dir={language === "ar" ? "rtl" : "ltr"} className="fixed inset-x-4 bottom-[calc(4.75rem+1rem+env(safe-area-inset-bottom))] z-100 mx-auto max-w-3xl rounded-3xl border border-line bg-white p-5 shadow-2xl sm:p-6 xl:bottom-4"><h2 id="cookie-preferences-title" className="text-lg font-black text-ink">{copy.cookieTitle}</h2><p className="mt-2 text-sm leading-6 text-muted">{copy.cookieText}</p><fieldset className="mt-4 flex flex-wrap gap-4 text-sm font-semibold text-ink"><legend className="sr-only">{copy.optionalCookies}</legend><label className="flex items-center gap-2"><input type="checkbox" checked={analytics} onChange={(event) => setAnalytics(event.target.checked)} /> {copy.analytics}</label><label className="flex items-center gap-2"><input type="checkbox" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} /> {copy.marketing}</label></fieldset><div className="mt-5 flex flex-wrap gap-3"><button type="button" onClick={() => onSave({ analytics: false, marketing: false })} className="rounded-full border border-line px-4 py-2 text-sm font-bold">{copy.reject}</button><button type="button" onClick={() => onSave({ analytics, marketing })} className="rounded-full border border-ocean-dark px-4 py-2 text-sm font-bold text-ocean-dark">{copy.save}</button><button type="button" onClick={() => onSave({ analytics: true, marketing: true })} className="rounded-full bg-ocean-dark px-4 py-2 text-sm font-bold text-white">{copy.accept}</button></div></section>;
+  // Optional categories start unticked: consent has to be an active choice.
+  const [customising, setCustomising] = useState(Boolean(initial));
+  const [analytics, setAnalytics] = useState(initial?.analytics ?? false);
+  const [marketing, setMarketing] = useState(initial?.marketing ?? false);
+  const buttonClass = "min-h-11 rounded-full border px-4 text-sm font-bold transition";
+  return (
+    <section role="region" aria-labelledby="cookie-preferences-title" dir={language === "ar" ? "rtl" : "ltr"} className="fixed inset-x-3 bottom-[calc(4.75rem+0.75rem+env(safe-area-inset-bottom))] z-100 mx-auto max-w-4xl rounded-2xl border border-line bg-white p-4 shadow-2xl xl:bottom-4">
+      <div className="lg:flex lg:items-center lg:gap-6">
+        <div className="min-w-0 flex-1">
+          <h2 id="cookie-preferences-title" className="sr-only">{copy.cookieTitle}</h2>
+          <p className="text-[13px] leading-5 text-muted">{copy.cookieText}{" "}
+            {customising ? null : <button type="button" onClick={() => setCustomising(true)} className="font-bold text-ocean-dark underline underline-offset-2">{copy.cookieCustomise}</button>}
+          </p>
+          {customising ? <fieldset className="mt-2 flex flex-wrap gap-x-5 text-sm font-semibold text-ink">
+            <legend className="sr-only">{copy.optionalCookies}</legend>
+            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" className="size-4 accent-ocean-dark" checked={analytics} onChange={(event) => setAnalytics(event.target.checked)} /> {copy.analytics}</label>
+            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" className="size-4 accent-ocean-dark" checked={marketing} onChange={(event) => setMarketing(event.target.checked)} /> {copy.marketing}</label>
+          </fieldset> : null}
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 lg:mt-0 lg:flex">
+          <button type="button" onClick={() => onSave({ analytics: false, marketing: false })} className={`${buttonClass} border-ocean-dark text-ocean-dark hover:bg-ocean-tint`}>{copy.reject}</button>
+          <button type="button" onClick={() => onSave({ analytics: true, marketing: true })} className={`${buttonClass} border-ocean-dark bg-ocean-dark text-white hover:brightness-110`}>{copy.accept}</button>
+          {customising ? <button type="button" onClick={() => onSave({ analytics, marketing })} className={`${buttonClass} col-span-2 border-line text-ink hover:border-ocean`}>{copy.save}</button> : null}
+        </div>
+      </div>
+    </section>
+  );
 }

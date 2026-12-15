@@ -12,7 +12,7 @@ const quarantinedTourismImages = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  images: { formats: ["image/avif", "image/webp"], qualities: [62, 75] },
+  images: { formats: ["image/avif", "image/webp"], qualities: [62, 75], minimumCacheTTL: 2678400 },
   // createInvoicePdf reads the embedded Noto TTFs and the brand wordmark PNG
   // through process.cwd()-relative paths that @vercel/nft cannot trace, so pin
   // both into the serverless bundle for every route that renders a PDF.
@@ -47,7 +47,13 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    return [{
+    // The shared root layout renders lang="en" and corrects it before paint, so tell
+    // crawlers that do not run scripts which language a translated page is in.
+    const contentLanguages = ["ar", "de", "ru", "pl", "zh", "it"].map((locale) => ({
+      source: `/${locale}/:path*`,
+      headers: [{ key: "Content-Language", value: locale }],
+    }));
+    return [...contentLanguages, {
       source: "/(.*)",
       headers: [
         { key: "Content-Security-Policy", value: "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com https://www.googleadservices.com https://www.google.com https://googleads.g.doubleclick.net https://connect.facebook.net; connect-src 'self' https://*.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://www.googleadservices.com https://www.google.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://graph.facebook.com; frame-src https://td.doubleclick.net https://www.googletagmanager.com https://www.google.com; font-src 'self' data:; upgrade-insecure-requests" },

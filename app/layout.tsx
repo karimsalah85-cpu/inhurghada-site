@@ -1,19 +1,6 @@
 import type { Metadata } from "next";
-import { getImageProps } from "next/image";
 import { Manrope, Noto_Kufi_Arabic } from "next/font/google";
 import "./globals.css";
-
-// The homepage hero is the mobile LCP element and uses a manual <picture> for
-// art direction, so getImageProps/priority can't auto-preload it. Emit the
-// preload here, in the server-rendered <head>, scoped to the mobile source.
-const { props: heroMobile } = getImageProps({
-  alt: "",
-  src: "/images/hero-egypt-red-sea-mobile.jpg",
-  width: 941,
-  height: 1672,
-  quality: 62,
-  sizes: "100vw",
-});
 
 import { SiteSettingsProvider } from "@/components/settings/SiteSettingsContext";
 import OrganizationSchema from "@/components/seo/OrganizationSchema";
@@ -23,6 +10,7 @@ import { languageAlternates, localePath } from "@/lib/i18n";
 import CartProvider from "@/components/cart/CartProvider";
 import FavouritesProvider from "@/components/favourites/FavouritesProvider";
 import PublicSiteChrome from "@/components/layout/PublicSiteChrome";
+import SiteFooter from "@/components/layout/SiteFooter";
 import { publicInterfaceCopy } from "@/lib/public-interface-i18n";
 
 const manrope = Manrope({
@@ -125,14 +113,6 @@ export default function RootLayout({
 
       <head>
         <script dangerouslySetInnerHTML={{ __html: localeDirScript }} />
-        <link
-          rel="preload"
-          as="image"
-          fetchPriority="high"
-          media="(max-width: 639px)"
-          imageSrcSet={heroMobile.srcSet}
-          imageSizes="100vw"
-        />
       </head>
 
       <body>
@@ -144,6 +124,7 @@ export default function RootLayout({
               <PublicSiteChrome />
               <a href="#main-content" className="skip-link">{publicInterfaceCopy.en.skip}</a>
               <div id="main-content" tabIndex={-1}>{children}</div>
+              <SiteFooter />
             </FavouritesProvider>
           </CartProvider>
         </SiteSettingsProvider>

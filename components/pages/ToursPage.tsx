@@ -2,14 +2,15 @@ import type { Metadata } from "next";
 import CategoryTourExplorer from "@/components/categories/CategoryTourExplorer";
 import { getLiveTours } from "@/lib/live-content";
 import { languageAlternates, localePath, type Locale } from "@/lib/i18n";
+import { sortFeaturedTours } from "@/lib/tour-order";
 import { localizeTour } from "@/lib/tour-localization";
-import { absoluteUrl, normalizeMetaDescription, normalizeMetaTitle, siteName } from "@/lib/seo";
+import { absoluteUrl, defaultSocialImage, normalizeMetaDescription, normalizeMetaTitle, siteName } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: normalizeMetaTitle("All Hurghada and Red Sea tours"),
   description: normalizeMetaDescription("Search and compare Daily Red Sea tours by destination, activity, duration and price, with clear booking details and local support."),
   alternates: { canonical: "/tours", languages: { ...languageAlternates("/tours"), "x-default": "/tours" } },
-  openGraph: { title: "All Hurghada and Red Sea tours", description: "Search and compare Daily Red Sea tours with clear prices, pickup details and local support.", url: absoluteUrl("/tours"), siteName, type: "website" },
+  openGraph: { title: "All Hurghada and Red Sea tours", description: "Search and compare Daily Red Sea tours with clear prices, pickup details and local support.", url: absoluteUrl("/tours"), siteName, type: "website", images: [{ url: defaultSocialImage, width: 1200, height: 630, alt: "Daily Red Sea tours" }] },
 };
 
 const copy: Record<Locale, { eyebrow: string; title: string; description: string }> = {
@@ -22,23 +23,21 @@ const copy: Record<Locale, { eyebrow: string; title: string; description: string
   it: { eyebrow: "Catalogo Daily Red Sea", title: "Trova la tua esperienza sul Mar Rosso", description: "Cerca tra tutte le escursioni disponibili, confronta prezzi e durata, poi apri un'escursione per vedere programma completo e dettagli di prenotazione." },
 };
 
-type ToursPageProps = { searchParams?: Promise<{ search?: string; destination?: string }> };
-
-export async function ToursPage({ locale = "en", searchParams }: ToursPageProps & { locale?: Locale }) {
-  const filters = await searchParams;
-  const tours = (await getLiveTours(locale))
+export async function ToursPage({ locale = "en" }: { locale?: Locale }) {
+  // ?search= and ?destination= are applied in the browser by CategoryTourExplorer, so
+  // every language supports them and this page can be cached.
+  const tours = sortFeaturedTours(await getLiveTours(locale))
     .filter((tour) => tour.listingStatus !== "paused" && tour.listingStatus !== "unlisted")
-    .filter((tour) => !filters?.destination || (tour.destinationSlug || "hurghada") === filters.destination)
     .map((tour) => localizeTour(tour, locale));
   const text = copy[locale];
   const schema = { "@context": "https://schema.org", "@type": "ItemList", name: text.title, numberOfItems: tours.length, itemListElement: tours.map((tour, index) => ({ "@type": "ListItem", position: index + 1, name: tour.title, url: absoluteUrl(localePath(locale, `/tours/${tour.slug}`)) })) };
   return <main className="min-h-screen bg-surface-muted">
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
     <section className="bg-ink px-6 pb-16 pt-32 text-white sm:px-8"><div className="mx-auto max-w-7xl"><p className="font-bold uppercase tracking-[0.24em] text-ocean-soft">{text.eyebrow}</p><h1 className="mt-4 max-w-4xl text-4xl font-black sm:text-6xl">{text.title}</h1><p className="mt-6 max-w-3xl text-lg leading-8 text-line">{text.description}</p></div></section>
-    <section className="mx-auto max-w-7xl px-6 py-16 sm:px-8"><CategoryTourExplorer tours={tours} locale={locale} initialQuery={filters?.search || ""} /></section>
+    <section className="mx-auto max-w-7xl px-6 py-16 sm:px-8"><CategoryTourExplorer tours={tours} locale={locale} /></section>
   </main>;
 }
 
-export default function Page(props: ToursPageProps) {
-  return <ToursPage {...props} />;
+export default function Page() {
+  return <ToursPage />;
 }

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { BadgeCheck, Bus, Car, Luggage, MapPin, Users } from "lucide-react";
 import AirportTransferForm from "@/components/booking/AirportTransferForm";
@@ -19,7 +20,9 @@ export default function TransfersPage({ locale = "en" }: { locale?: Locale }) {
   return (
     <main className="bg-white">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
-      <section className="relative bg-ink bg-cover bg-center px-4 pb-8 pt-24 text-white sm:px-8 sm:pb-20 sm:pt-40" style={{ backgroundImage: "linear-gradient(90deg,rgba(4,24,39,.9),rgba(4,24,39,.55)),url('/images/owned/hurghada-transfer-road-sunset.jpg')" }}>
+      <section className="relative isolate overflow-hidden bg-ink px-4 pb-8 pt-24 text-white sm:px-8 sm:pb-20 sm:pt-40">
+        <Image src="/images/owned/hurghada-transfer-road-sunset.jpg" alt="" fill loading="eager" fetchPriority="high" quality={62} sizes="100vw" className="-z-20 object-cover" />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[rgba(4,24,39,.9)] to-[rgba(4,24,39,.55)]" />
         <div className="mx-auto max-w-6xl">
           <p className="hidden text-sm font-bold uppercase tracking-widest text-ocean-soft sm:block">{copy.intro}</p>
           <h1 className="mt-3 max-w-4xl text-3xl font-black leading-tight sm:text-6xl">{copy.title}</h1>

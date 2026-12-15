@@ -4,14 +4,20 @@ import Image from "next/image";
 import { startTimeChoices } from "@/lib/tour-times";
 import Link from "next/link";
 import { Clock, MapPin, Search, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Tour } from "@/data/tours";
 import type { DestinationSlug } from "@/lib/destinations";
 import { useSiteSettings } from "@/components/settings/SiteSettingsContext";
 import { localePath, type Locale } from "@/lib/i18n";
 import ImageWatermark from "@/components/media/ImageWatermark";
+import FavouriteButton from "@/components/favourites/FavouriteButton";
 import ShareTripButton from "@/components/share/ShareTripButton";
 import { localizeProductBadge } from "@/lib/public-interface-i18n";
+
+// Trips shown before "Show more". The rest stay in the HTML (hidden) so crawlers see every link.
+const PAGE_SIZE = 12;
+const showMoreCopy: Record<Locale, string> = { en: "Show more trips", ar: "عرض المزيد من الرحلات", de: "Mehr Ausflüge anzeigen", ru: "Показать ещё", pl: "Pokaż więcej wycieczek", zh: "显示更多行程", it: "Mostra altre escursioni" };
 
 type PriceBand = "all" | "under-25" | "25-50" | "50-100" | "100-plus";
 
@@ -35,8 +41,22 @@ const explorerCopy: Record<Locale, { search: string; sort: string; featured: str
   it: { search: "Cerca tra queste esperienze", sort: "Ordina le escursioni", featured: "In evidenza", low: "Prezzo: dal più basso", high: "Prezzo: dal più alto", experience: "esperienza", experiences: "esperienze", assurance: "Prezzo chiaro · prelievo confermato", inquiryAssurance: "Prezzo e prelievo su richiesta", quotation: "Preventivo", request: "Richiedi il prezzo", from: "Da", perPerson: "a persona", entrance: "ingresso da", person: "persona", inquire: "Vedi e richiedi", book: "Vedi e prenota", reviews: "recensioni dei clienti", empty: "Nessuna esperienza trovata. Prova un'altra ricerca.", locationLabel: "Filtra per località", categoryLabel: "Filtra per categoria", priceLabel: "Filtra per prezzo", allLocations: "Tutte le località", hurghada: "Hurghada", marsaAlam: "Marsa Alam", elGouna: "El Gouna", allCategories: "Tutte le categorie", allPrices: "Qualsiasi prezzo", priceUnder25: "Meno di 25 $", price25to50: "25 $ – 50 $", price50to100: "50 $ – 100 $", price100plus: "Oltre 100 $", reset: "Azzera i filtri", filters: "Filtri", showResults: "Mostra {count} risultati", clear: "Azzera", close: "Chiudi" },
 };
 
-export default function CategoryTourExplorer({ tours, locale = "en", initialQuery = "" }: { tours: Tour[]; locale?: Locale; initialQuery?: string }) {
-  const [query, setQuery] = useState(initialQuery);
+/** Applies ?search= and ?destination= links. Kept in its own Suspense boundary so the tour list is still prerendered. */
+function UrlFilters({ onChange }: { onChange: (search: string, destination: string) => void }) {
+  const params = useSearchParams();
+  const search = params.get("search") ?? "";
+  const destination = params.get("destination") ?? "";
+  useEffect(() => {
+    if (!search && !destination) return;
+    const update = window.setTimeout(() => onChange(search, destination), 0);
+    return () => window.clearTimeout(update);
+  }, [destination, onChange, search]);
+  return null;
+}
+
+export default function CategoryTourExplorer({ tours, locale = "en" }: { tours: Tour[]; locale?: Locale }) {
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [sort, setSort] = useState<"featured" | "price-low" | "price-high">("featured");
   const [location, setLocation] = useState<"all" | DestinationSlug>("all");
   const [category, setCategory] = useState("all");
@@ -49,6 +69,10 @@ export default function CategoryTourExplorer({ tours, locale = "en", initialQuer
   const filtersButtonRef = useRef<HTMLButtonElement>(null);
   // The location filter only helps on lists that span several destinations (e.g. /tours).
   const locations = useMemo(() => Array.from(new Set(tours.map((tour) => tour.destinationSlug || "hurghada"))), [tours]);
+  const applyUrlFilters = useCallback((search: string, destination: string) => {
+    setQuery(search);
+    setLocation(locations.find((slug) => slug === destination) ?? "all");
+  }, [locations]);
   const showLocationFilter = locations.length > 1;
   const locationLabels: Partial<Record<DestinationSlug, string>> = { hurghada: copy.hurghada, "marsa-alam": copy.marsaAlam, "el-gouna": copy.elGouna || "El Gouna", jeddah: copy.jeddah || "Jeddah" };
   const panelFilterCount = (priceBand !== "all" ? 1 : 0) + (location !== "all" ? 1 : 0);
@@ -111,6 +135,7 @@ export default function CategoryTourExplorer({ tours, locale = "en", initialQuer
 
   return (
     <>
+      <Suspense fallback={null}><UrlFilters onChange={applyUrlFilters} /></Suspense>
       <div className="flex items-center gap-2">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-line bg-white px-3 shadow-sm focus-within:border-ocean">
           <Search size={18} className="shrink-0 text-ocean-dark" />
@@ -158,17 +183,18 @@ export default function CategoryTourExplorer({ tours, locale = "en", initialQuer
         <button type="button" onClick={resetFilters} className="font-bold text-ocean-dark underline underline-offset-4">{copy.reset}</button>
       </div> : <p className="sr-only" aria-live="polite">{resultsLabel}</p>}
       <div className="mt-4 grid gap-7 md:grid-cols-2 lg:grid-cols-3">
-        {visibleTours.map((tour) => {
+        {visibleTours.map((tour, index) => {
           const reviewCount = Number(tour.reviews);
           const hasReviews = Number.isFinite(reviewCount) && reviewCount > 0;
           return (
-            <article key={tour.slug} className="relative overflow-hidden rounded-3xl border border-line bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl">
-              <div className="absolute end-4 top-4 z-20">
+            <article key={tour.slug} className={`${index < limit ? "" : "hidden "}relative overflow-hidden rounded-3xl border border-line bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl`}>
+              <div className="absolute end-4 top-4 z-20 flex gap-2">
+                <FavouriteButton item={{ slug: tour.slug, title: tour.title, image: tour.image, location: tour.location, price: tour.price, originalPrice: tour.originalPrice, rating: tour.rating, reviews: tour.reviews, duration: tour.duration, description: tour.description, priceUnit: tour.priceUnit, availableTime: tour.availableTimes?.[0], bookingMode: tour.bookingMode, entrancePrice: tour.entrancePricing?.adults, currency: tour.currency, destination: tour.destinationSlug || "hurghada", badge: tour.badge, category: tour.category }} compact />
                 <ShareTripButton locale={locale} tourSlug={tour.slug} tourTitle={tour.title} destination={tour.destinationSlug || "hurghada"} compact />
               </div>
               <Link href={localePath(locale, `/tours/${tour.slug}`)} className="group block">
                 <div className="relative aspect-[3/2] w-full overflow-hidden">
-                  <Image src={tour.image} alt={tour.title} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover transition duration-500 group-hover:scale-105" style={{ objectPosition: `${(tour.imageFocalPoint?.x ?? 0.5) * 100}% ${(tour.imageFocalPoint?.y ?? 0.5) * 100}%` }} />
+                  <Image src={tour.image} alt={tour.title} fill loading={index < 3 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : undefined} sizes="(max-width: 768px) 100vw, 33vw" className="object-cover transition duration-500 group-hover:scale-105" style={{ objectPosition: `${(tour.imageFocalPoint?.x ?? 0.5) * 100}% ${(tour.imageFocalPoint?.y ?? 0.5) * 100}%` }} />
                   <ImageWatermark />
                   {tour.badge ? <span className="absolute start-4 top-4 rounded-full bg-brand-navy px-3 py-2 text-xs font-bold text-white">{localizeProductBadge(locale, tour.badge)}</span> : null}
                 </div>
@@ -192,6 +218,7 @@ export default function CategoryTourExplorer({ tours, locale = "en", initialQuer
           );
         })}
       </div>
+      {visibleTours.length > limit ? <div className="mt-8 text-center"><button type="button" onClick={() => setLimit((current) => current + PAGE_SIZE)} className="min-h-12 rounded-full border border-ocean-dark bg-white px-7 font-bold text-ocean-dark transition hover:bg-ocean-tint">{showMoreCopy[locale]} ({visibleTours.length - limit})</button></div> : null}
       {!visibleTours.length ? <div className="mt-8 rounded-3xl border border-dashed border-line p-10 text-center text-muted">{copy.empty}</div> : null}
     </>
   );

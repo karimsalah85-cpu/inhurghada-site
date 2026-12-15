@@ -35,7 +35,7 @@ export default function OrganizationSchema() {
           "@type": "ContactPoint",
           telephone: `+${whatsappNumber}`,
           contactType: "customer service",
-          availableLanguage: ["English", "Arabic", "German", "Russian", "Polish", "Chinese"],
+          availableLanguage: ["English", "Arabic", "German", "Russian", "Polish", "Chinese", "Italian"],
         },
       },
       {

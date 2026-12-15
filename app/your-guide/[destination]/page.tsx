@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { FreeGuideDestination } from "@/components/pages/FreeGuides";
 import { liveFreeGuides } from "@/lib/free-guides";
 import { destinations } from "@/lib/destinations";
-import { freeGuideUi } from "@/lib/free-guide-ui";
+import { destinationGuideMeta } from "@/lib/localized-page-meta";
+import { pageMetadata } from "@/lib/seo";
 import { languageAlternates } from "@/lib/i18n";
 
 type Props = { params: Promise<{ destination: string }> };
@@ -16,8 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!destination || !liveFreeGuides.some((guide) => guide.slug === slug)) notFound();
   const path = `/your-guide/${slug}`;
   return {
-    title: `${destination.name} | ${freeGuideUi.en.metaTitle} | DailyRedSea`,
-    description: freeGuideUi.en.metaDescription,
+    ...pageMetadata({ ...destinationGuideMeta(slug, "en", destination.name), path, image: destination.seo.ogImage }),
     alternates: { canonical: path, languages: { ...languageAlternates(path), "x-default": path } },
   };
 }

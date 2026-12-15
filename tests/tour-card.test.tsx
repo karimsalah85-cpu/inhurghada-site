@@ -20,9 +20,12 @@ describe("compact tour cards", () => {
     expect(render()).toMatch(/<p[^>]*><span>From<\/span> <strong[^>]*><bdi>\$25.00<\/bdi><\/strong> <span>per person<\/span><\/p>/);
     expect(render({ price: "15", priceUnit: "per vehicle" })).toContain("per vehicle");
   });
-  it("shows new status for absent or zero reviews without inventing a badge", () => {
+  it("shows a rating only when real reviews exist, without inventing a badge", () => {
     language = "en";
-    for (const reviews of [undefined, "0", "invalid"]) expect(render({ reviews })).toContain("New tour");
+    for (const reviews of [undefined, "0", "invalid"]) {
+      expect(render({ reviews })).not.toContain("New tour");
+      expect(render({ reviews })).not.toContain("4.8");
+    }
     expect(render()).not.toContain("Best Seller");
     expect(render({ reviews: "12" })).toContain("4.8 · 12 reviews");
   });

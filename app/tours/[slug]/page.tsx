@@ -1,5 +1,3 @@
-export const dynamic = "force-dynamic";
-
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { tours } from "@/data/tours";
@@ -9,6 +7,10 @@ import { absoluteUrl, normalizeMetaDescription, normalizeMetaTitle, siteName } f
 import { languageAlternates, localePath } from "@/lib/i18n";
 import { localizeTour } from "@/lib/tour-localization";
 import { getDestination } from "@/lib/destinations";
+
+// Served from the CDN and refreshed in the background. Saving in the admin area calls
+// revalidatePath("/", "layout"), so edits still appear immediately.
+export const revalidate = 300;
 
 type PageProps = {
   params: Promise<{ slug: string }>;

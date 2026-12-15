@@ -48,7 +48,7 @@ export default function Hero({ tours }: { tours: Tour[] }) {
         <div className="absolute inset-0 bg-gradient-to-t from-ink/65 via-transparent to-ink/20" />
       </div>
 
-      <div className="relative z-10 mx-auto flex max-w-7xl items-start px-5 pb-8 pt-20 sm:px-8 sm:pb-14 sm:pt-32">
+      <div className="relative z-10 mx-auto flex max-w-7xl items-start px-5 pb-8 pt-24 sm:px-8 sm:pb-14 sm:pt-32">
         <div className="w-full max-w-4xl text-white">
           <h1 className="max-w-4xl text-[1.75rem] font-black leading-[1.08] tracking-tight [text-wrap:balance] sm:text-5xl sm:leading-[1.04] lg:text-6xl">{t("heroTitle")}</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-surface-muted sm:mt-4 sm:text-lg sm:leading-8">{t("heroDescription")}</p>

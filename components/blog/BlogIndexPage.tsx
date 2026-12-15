@@ -4,8 +4,9 @@ import Image from "@/components/media/WatermarkedImage";
 import { getLiveBlogPosts } from "@/lib/live-content";
 import { localizeBlogPosts } from "@/lib/blog-localization";
 import { pageMetadata } from "@/lib/seo";
-import { blogPath } from "@/lib/blog-languages";
+import { blogPath, hasBlogTranslation } from "@/lib/blog-languages";
 import { languageAlternates } from "@/lib/i18n";
+import BlogDirectory from "@/components/blog/BlogDirectory";
 
 export const metadata: Metadata = { ...pageMetadata({
   title: "Hurghada Travel Guides & Tips | Daily Red Sea Blog",
@@ -67,26 +68,41 @@ const blogIndexCopy: Record<BlogLocale, { eyebrow: string; heading: string; subt
   },
 };
 
+const directoryCopy: Record<BlogLocale, { heading: string; search: string; more: string; empty: string }> = {
+  en: { heading: "All guides", search: "Search all guides", more: "Show more guides", empty: "No guide matches this search." },
+  ar: { heading: "كل الأدلة", search: "ابحث في كل الأدلة", more: "عرض المزيد من الأدلة", empty: "لا يوجد دليل مطابق لهذا البحث." },
+  de: { heading: "Alle Ratgeber", search: "Alle Ratgeber durchsuchen", more: "Mehr Ratgeber anzeigen", empty: "Kein passender Ratgeber gefunden." },
+  ru: { heading: "Все статьи", search: "Поиск по всем статьям", more: "Показать ещё", empty: "Подходящих статей не найдено." },
+  pl: { heading: "Wszystkie poradniki", search: "Szukaj we wszystkich poradnikach", more: "Pokaż więcej poradników", empty: "Brak poradników pasujących do wyszukiwania." },
+  zh: { heading: "全部指南", search: "搜索全部指南", more: "显示更多指南", empty: "没有匹配的指南。" },
+  it: { heading: "Tutte le guide", search: "Cerca tra tutte le guide", more: "Mostra altre guide", empty: "Nessuna guida corrisponde alla ricerca." },
+};
+
+// Rich cards are limited to the newest guides; the rest live in the searchable directory.
+const FEATURED_POSTS = 12;
+
 export async function LocalizedBlogIndex({ locale = "en" }: { locale?: BlogLocale }) {
   const copy = blogIndexCopy[locale];
   const blogPosts = localizeBlogPosts(await getLiveBlogPosts(), locale);
-  const posts = [...blogPosts].sort((a, b) => (a.publishedAt < b.publishedAt ? 1 : -1));
+  // Guides translated into this language lead; the remaining ones are in English.
+  const translated = (slug: string) => locale !== "en" && hasBlogTranslation(slug, locale) ? 0 : 1;
+  const posts = [...blogPosts].sort((a, b) => translated(a.slug) - translated(b.slug) || (a.publishedAt < b.publishedAt ? 1 : -1));
   return (
-    <main className="mx-auto max-w-5xl px-6 py-20">
+    <main className="mx-auto max-w-6xl px-6 pb-20 pt-28">
       <p className="font-bold text-ocean-dark">{copy.eyebrow}</p>
       <h1 className="mt-3 text-4xl font-black sm:text-5xl">{copy.heading}</h1>
       <p className="mt-5 max-w-2xl text-lg leading-8 text-muted">
         {copy.subtitle}
       </p>
-      <div className="mt-12 grid gap-6 sm:grid-cols-2">
-        {posts.map((post) => (
+      <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {posts.slice(0, FEATURED_POSTS).map((post, index) => (
           <Link
             key={post.slug}
             href={blogPath(post.slug, locale)}
             className="rounded-3xl border border-line bg-white p-6 shadow-sm transition hover:border-ocean"
           >
             <div className="relative -mx-6 -mt-6 mb-5 h-52 overflow-hidden rounded-t-3xl bg-surface-muted">
-              <Image src={post.heroImage} alt={post.title} fill sizes="(max-width: 640px) 100vw, 50vw" className="object-cover" />
+              <Image src={post.heroImage} alt={post.title} fill loading={index < 3 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : undefined} sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" className="object-cover" />
             </div>
             <p className="text-sm text-muted">{new Date(post.publishedAt).toLocaleDateString(copy.dateLocale, { year: "numeric", month: "long", day: "numeric" })}</p>
             <h2 className="mt-2 text-xl font-black">{post.title}</h2>
@@ -95,6 +111,7 @@ export async function LocalizedBlogIndex({ locale = "en" }: { locale?: BlogLocal
           </Link>
         ))}
       </div>
+      <BlogDirectory copy={directoryCopy[locale]} posts={posts.map((post) => ({ href: blogPath(post.slug, locale), title: post.title }))} />
     </main>
   );
 }

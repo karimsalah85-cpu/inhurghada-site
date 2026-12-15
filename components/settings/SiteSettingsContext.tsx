@@ -34,6 +34,7 @@ type SiteSettings = {
   setLanguage: (language: Language) => void;
   setCurrency: (currency: Currency) => void;
   formatPrice: (price: string | number, sourceCurrency?: Currency) => string;
+  convertPrice: (price: string | number, sourceCurrency?: Currency) => number;
   t: (key: string, fallback?: string) => string;
   setting: <T = unknown>(key: string, fallback: T) => T;
 };
@@ -165,6 +166,7 @@ export function SiteSettingsProvider({ children, initialLanguage }: { children: 
       return typeof override === "string" && override.trim() ? override : translations[language][key] || fallback || key;
     },
     setting: (key, fallback) => publicSettings[key] === undefined ? fallback : publicSettings[key] as typeof fallback,
+    convertPrice: (price, sourceCurrency = "USD") => (Number(price) / rates[sourceCurrency]) * rates[currency],
     formatPrice: (price, sourceCurrency = "USD") => new Intl.NumberFormat(language, {
       style: "currency",
       currency,

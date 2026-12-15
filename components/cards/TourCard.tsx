@@ -34,13 +34,13 @@ type TourCardProps = {
 };
 
 const cardCopy = {
-  en: { request: "Request price", from: "From", entrance: "entrance from", person: "person", inquire: "View & inquire", book: "Check availability", newTour: "New tour", reviews: "reviews" },
-  ar: { request: "اطلب السعر", from: "ابتداءً من", entrance: "رسوم الدخول من", person: "للشخص", inquire: "التفاصيل والاستفسار", book: "تحقق من التوفر", newTour: "رحلة جديدة", reviews: "تقييمات" },
-  de: { request: "Preis anfragen", from: "Ab", entrance: "Eintritt ab", person: "Person", inquire: "Ansehen & anfragen", book: "Verfügbarkeit prüfen", newTour: "Neue Tour", reviews: "Bewertungen" },
-  ru: { request: "Запросить цену", from: "От", entrance: "вход от", person: "чел.", inquire: "Подробнее и запрос", book: "Проверить доступность", newTour: "Новый тур", reviews: "отзывов" },
-  pl: { request: "Zapytaj o cenę", from: "Od", entrance: "wstęp od", person: "osoba", inquire: "Zobacz i zapytaj", book: "Sprawdź dostępność", newTour: "Nowa wycieczka", reviews: "opinii" },
-  zh: { request: "咨询价格", from: "起价", entrance: "门票起价", person: "每人", inquire: "查看并咨询", book: "查看可订情况", newTour: "新行程", reviews: "条评价" },
-  it: { request: "Richiedi il prezzo", from: "Da", entrance: "ingresso da", person: "persona", inquire: "Vedi e richiedi", book: "Verifica disponibilità", newTour: "Nuova escursione", reviews: "recensioni" },
+  en: { request: "Request price", from: "From", entrance: "entrance from", person: "person", inquire: "View & inquire", book: "Check availability", reviews: "reviews" },
+  ar: { request: "اطلب السعر", from: "ابتداءً من", entrance: "رسوم الدخول من", person: "للشخص", inquire: "التفاصيل والاستفسار", book: "تحقق من التوفر", reviews: "تقييمات" },
+  de: { request: "Preis anfragen", from: "Ab", entrance: "Eintritt ab", person: "Person", inquire: "Ansehen & anfragen", book: "Verfügbarkeit prüfen", reviews: "Bewertungen" },
+  ru: { request: "Запросить цену", from: "От", entrance: "вход от", person: "чел.", inquire: "Подробнее и запрос", book: "Проверить доступность", reviews: "отзывов" },
+  pl: { request: "Zapytaj o cenę", from: "Od", entrance: "wstęp od", person: "osoba", inquire: "Zobacz i zapytaj", book: "Sprawdź dostępność", reviews: "opinii" },
+  zh: { request: "咨询价格", from: "起价", entrance: "门票起价", person: "每人", inquire: "查看并咨询", book: "查看可订情况", reviews: "条评价" },
+  it: { request: "Richiedi il prezzo", from: "Da", entrance: "ingresso da", person: "persona", inquire: "Vedi e richiedi", book: "Verifica disponibilità", reviews: "recensioni" },
 } as const;
 
 export default function TourCard({
@@ -89,11 +89,7 @@ export default function TourCard({
           {category ? <p className="text-xs font-bold uppercase tracking-[0.2em] text-ocean-dark">{category}</p> : null}
           <h3 className="mt-1.5 line-clamp-2 text-lg font-bold leading-tight text-ink sm:text-2xl">{title}</h3>
           <div className="mt-2 flex items-start gap-2 text-sm text-muted"><MapPin size={16} className="shrink-0" /><span>{location}</span></div>
-          <p className="mt-2 text-sm font-semibold">
-            {hasReviews
-              ? <span className="inline-flex items-center gap-1.5 text-ink"><Star size={15} className="fill-yellow-400 text-yellow-400" />{rating} · {reviewCount} {copy.reviews}</span>
-              : <span className="text-brand-orange-cta">{copy.newTour}</span>}
-          </p>
+          {hasReviews ? <p className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-ink"><Star size={15} className="fill-yellow-400 text-yellow-400" />{rating} · {reviewCount} {copy.reviews}</p> : null}
           {description?.trim() ? <p className="mt-2 line-clamp-2 text-sm leading-5 text-muted">{description}</p> : null}
           {duration ? <div className="mt-2 flex items-start gap-2 text-sm text-muted"><Clock size={16} className="shrink-0" /><span>{duration}{startTimes?.length ? <> · <span className="font-semibold text-ink">{startTimes.join(" · ")}</span></> : null}</span></div> : null}
           {pickup ? <p className="mt-1.5 line-clamp-2 text-sm text-muted">{pickup}</p> : null}

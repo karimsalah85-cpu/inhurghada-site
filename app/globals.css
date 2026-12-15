@@ -136,7 +136,8 @@ p, li, h1, h2, h3, h4, summary, dd, dt, figcaption, blockquote {
 .mobile-glass-nav .text-muted { color: #35464f; }
 .mobile-glass-nav .text-green-700 { color: #12612f; }
 @media (max-width: 1279.98px) {
-  #main-content { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+  /* Clearance for the fixed bottom bar, on whichever element ends the page. */
+  #main-content:not(:has(+ .site-footer)), .site-footer { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .mobile-glass-nav::after { display: none; }

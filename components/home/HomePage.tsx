@@ -13,17 +13,18 @@ import TourCard from "@/components/cards/TourCard";
 import MobileTourCarousel from "@/components/home/MobileTourCarousel";
 import ContinuePlanningRail from "@/components/favourites/ContinuePlanningRail";
 
-import { BadgeCheck, MessageCircle, ShieldCheck, Headphones, Car, Search } from "lucide-react";
+import { BadgeCheck, MessageCircle, ShieldCheck, Headphones } from "lucide-react";
 
 import { type Tour } from "@/data/tours";
 import { useSiteSettings } from "@/components/settings/SiteSettingsContext";
 import { trackEvent } from "@/lib/analytics";
-import { googleReviewUrl, whatsappUrl } from "@/lib/contact";
+import { whatsappUrl } from "@/lib/contact";
 import HurghadaTravelGuide from "@/components/home/HurghadaTravelGuide";
-import SocialLinks from "@/components/layout/SocialLinks";
 import { localePath } from "@/lib/i18n";
+import { localizedDestinationName } from "@/lib/localized-page-meta";
 import { localizeTour } from "@/lib/tour-localization";
 import { filterTours } from "@/lib/tour-search";
+import { sortFeaturedTours } from "@/lib/tour-order";
 import GoogleReviews from "@/components/reviews/GoogleReviews";
 import { destinations } from "@/lib/destinations";
 import { applyTourCollectionMediaSafety } from "@/lib/tour-media-safety";
@@ -53,7 +54,7 @@ const homeDestinationCardImages: Partial<Record<string, string>> = {
 };
 
 function HomeContent({ initialTours }: { initialTours: Tour[] }) {
-  const { t, language } = useSiteSettings();
+  const { t, language, currency, formatPrice, convertPrice } = useSiteSettings();
   const homePath = localePath(language);
   const de = language === "de";
   const ru = language === "ru";
@@ -151,18 +152,13 @@ function HomeContent({ initialTours }: { initialTours: Tour[] }) {
   const filteredTours = filterTours(displayTours, search);
   const displaySearch = search.replace(/,/g, ", ");
 
-  const tourOrder = ["orange-bay", "full-day-diving", "dolphin-house-marsa-alam", "marsa-mubarak-snorkeling", "basic-diver-jeddah", "jeddah-yacht-sunset-cruise"];
-  filteredTours.sort((left, right) => {
-    const leftIndex = tourOrder.indexOf(left.slug);
-    const rightIndex = tourOrder.indexOf(right.slug);
-    return (leftIndex === -1 ? 999 : leftIndex) - (rightIndex === -1 ? 999 : rightIndex);
-  });
-  const homepageTours = filteredTours;
-  const destinationDetails: Record<string, { signature: string; startingPrice: string }> = {
-    hurghada: { signature: tr("Islands, reefs & desert", "Inseln, Riffe & Wüste", "Острова, рифы и пустыня", "الجزر والشعاب والصحراء", "Wyspy, rafy i pustynia", "海岛、珊瑚礁与沙漠"), startingPrice: "$8" },
-    "marsa-alam": { signature: tr("Wild reefs & marine life", "Wilde Riffe & Meeresleben", "Дикие рифы и морская жизнь", "شعاب بكر وحياة بحرية", "Dzikie rafy i życie morskie", "原生态珊瑚礁与海洋生物"), startingPrice: "€45" },
-    "el-gouna": { signature: tr("Beach & desert horse riding", "Reiten am Strand & in der Wüste", "Конные прогулки по пляжу и пустыне", "ركوب الخيل على الشاطئ وفي الصحراء", "Jazda konna po plaży i pustyni", "海滩与沙漠骑马"), startingPrice: "€45" },
-    jeddah: { signature: tr("Coastal diving", "Tauchen an der Küste", "Прибрежный дайвинг", "غوص ساحلي", "Nurkowanie przybrzeżne", "滨海潜水"), startingPrice: "SAR 300" },
+  const homepageTours = sortFeaturedTours(filteredTours);
+  // Cheapest bookable price per destination, from the live catalogue, in the visitor's currency.
+  const startingPrice = (slug: string) => {
+    const prices = publicTours
+      .filter((tour) => (tour.destinationSlug || "hurghada") === slug && tour.bookingMode !== "inquiry" && Number(tour.price) > 0)
+      .map((tour) => convertPrice(tour.price, tour.currency));
+    return prices.length ? formatPrice(Math.min(...prices), currency) : null;
   };
   const destinationLocaleCopy: Record<string, { country: string; region: string; tagline: string }> = {
     hurghada: {
@@ -223,8 +219,8 @@ function HomeContent({ initialTours }: { initialTours: Tour[] }) {
                   {destination.status === "coming-soon" ? <span className="absolute left-2 top-2 rounded-full bg-brand-orange-soft px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-brand-orange-cta">{de ? "Demnächst" : ru ? "Скоро" : ar ? "قريباً" : pl ? "Wkrótce" : zh ? "即将推出" : it ? "Prossimamente" : "Coming soon"}</span> : null}
                 </span>
                 <span className="mt-2 flex flex-col sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-                  <span className="text-[15px] font-black text-ink sm:text-lg">{destination.name}</span>
-                  <span className="text-xs font-semibold text-muted sm:text-sm">{displayTours.filter((tour) => (tour.destinationSlug || "hurghada") === destination.slug).length} {t("tours").toLowerCase()} · {tr("from", "ab", "от", "من", "od", "起价")} {destinationDetails[destination.slug].startingPrice}</span>
+                  <span className="text-[15px] font-black text-ink sm:text-lg">{localizedDestinationName(destination.slug, language, destination.name)}</span>
+                  <span className="text-xs font-semibold text-muted sm:text-sm">{displayTours.filter((tour) => (tour.destinationSlug || "hurghada") === destination.slug).length} {t("tours").toLowerCase()} {startingPrice(destination.slug) ? <> · {tr("from", "ab", "от", "من", "od", "起价")} <bdi>{startingPrice(destination.slug)}</bdi></> : null}</span>
                 </span>
               </Link>
             ))}
@@ -285,205 +281,6 @@ function HomeContent({ initialTours }: { initialTours: Tour[] }) {
 
 
 
-          {/* TOUR SEARCH */}
-
-
-          <div className="
-            hidden
-            mb-16
-            max-w-xl
-          ">
-
-
-            <div className="
-              flex
-              items-center
-              gap-3
-              rounded-2xl
-              border
-              bg-surface-muted
-              px-5
-              py-4
-              shadow-sm
-            ">
-
-
-              <Search
-                className="text-ocean"
-              />
-
-<input
-
-  value={search}
-
-  onChange={(e)=>{
-
-    const value = e.target.value;
-
-    setSearch(value);
-
-
-  }}
-
-  placeholder={t("searchPlaceholder")}
-
-  className="
-    w-full
-    bg-transparent
-    outline-none
-  "
-
-/>
-
-
-
-
-            </div>
-
-
-          </div>
-
-
-
-
-
-
-
-
-          {/* TRANSFERS */}
-
-          {!search && (
-
-          <div className="hidden
-            mb-20
-            rounded-3xl
-            border
-            bg-gradient-to-r
-            from-surface-muted
-            to-white
-            p-6
-            sm:p-12
-            shadow-sm
-          ">
-
-
-
-            <div className="
-              flex
-              flex-col
-              gap-8
-              md:flex-row
-              md:items-center
-              md:justify-between
-            ">
-
-
-
-
-              <div className="
-                flex
-                min-w-0
-                items-start
-                gap-5
-              ">
-
-
-                <div className="
-                  shrink-0
-                  rounded-2xl
-                  bg-ocean-tint
-                  p-4
-                ">
-
-
-                  <Car
-                    size={34}
-                    className="text-ocean"
-                  />
-
-
-                </div>
-
-
-
-
-                <div className="min-w-0">
-
-
-                  <p className="
-                    font-semibold
-                    uppercase
-                    tracking-[0.35em]
-                    text-ocean
-                  ">
-                    {de ? "Transfers" : ru ? "Трансферы" : ar ? "التنقلات" : pl ? "Transfery" : zh ? "接送服务" : it ? "Transfer" : "Transfers"}
-                  </p>
-
-
-
-
-                  <h3 className="
-                    mt-2
-                    break-words
-                    text-3xl
-                    font-bold
-                    leading-tight
-                    sm:text-4xl
-                  ">
-                    {de ? "Flughafen- und Hoteltransfer" : ru ? "Трансферы из аэропорта и отелей" : ar ? "تنقلات المطار والفنادق" : pl ? "Transfery lotniskowe i hotelowe" : zh ? "机场与酒店接送" : it ? "Transfer per aeroporto e hotel" : "Airport & Hotel Transfers"}
-                  </h3>
-
-
-
-
-                  <p className="
-                    mt-4
-                    text-muted
-                  ">
-                    {de ? "Private Transfers zwischen dem Flughafen Hurghada und den Hotels am Roten Meer." : ru ? "Частные трансферы между аэропортом Хургады и отелями Красного моря." : ar ? "تنقلات خاصة بين مطار الغردقة وفنادق البحر الأحمر." : pl ? "Prywatne przejazdy między lotniskiem w Hurghadzie a hotelami nad Morzem Czerwonym." : zh ? "赫尔格达机场与红海酒店之间的私人接送。" : it ? "Transfer privati tra l'aeroporto di Hurghada e gli hotel sul Mar Rosso." : "Private transfers between Hurghada Airport and Red Sea hotels."}
-                  </p>
-
-
-
-                </div>
-
-
-              </div>
-
-
-
-
-
-              <Link
-                href={`${localePath(language, "/transfers")}#book-transfer`}
-                className="
-                rounded-xl
-                bg-ocean
-                px-8
-                py-4
-                text-center
-                font-semibold
-                text-white
-                hover:bg-ocean-dark
-                sm:w-auto
-                "
-              >
-                {de ? "Transfer buchen" : ru ? "Заказать трансфер" : ar ? "احجز التنقل" : pl ? "Zarezerwuj transfer" : zh ? "预订接送" : it ? "Prenota il transfer" : "Book Transfer"}
-              </Link>
-
-
-
-            </div>
-
-
-          </div>
-          )}
-
-
-
-
-
-
           {/* RESULTS */}
 
 {search && (
@@ -536,7 +333,7 @@ text-ocean
             if (!destinationTours.length) return null;
             return <section key={destination.slug} aria-labelledby={`home-${destination.slug}-title`}>
               <div className="mb-7 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-                <div><p className="text-sm font-black uppercase tracking-[0.22em] text-ocean-dark">{destinationLocaleCopy[destination.slug].country} · {destinationLocaleCopy[destination.slug].region}</p><h3 id={`home-${destination.slug}-title`} className="mt-2 text-3xl font-black text-ink">{destination.name}</h3><p className="mt-2 max-w-2xl text-muted">{destinationLocaleCopy[destination.slug].tagline}</p></div>
+                <div><p className="text-sm font-black uppercase tracking-[0.22em] text-ocean-dark">{destinationLocaleCopy[destination.slug].country} · {destinationLocaleCopy[destination.slug].region}</p><h3 id={`home-${destination.slug}-title`} className="mt-2 text-3xl font-black text-ink">{localizedDestinationName(destination.slug, language, destination.name)}</h3><p className="mt-2 max-w-2xl text-muted">{destinationLocaleCopy[destination.slug].tagline}</p></div>
                 <Link href={localePath(language, `/destinations/${destination.slug}`)} className="font-bold text-ocean-dark hover:text-primary">{t("viewAllTours")} →</Link>
               </div>
               <MobileTourCarousel label={`${destination.name} tours`}>
@@ -653,40 +450,7 @@ text-ocean
 
       <section className="mx-auto max-w-5xl px-6 py-10"><ReferralProgramInfo locale={language} /></section>
 
-      <footer className="bg-ink px-6 py-12 text-line sm:px-8">
-        <div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-[1.5fr_1fr_1fr]">
-          <div>
-            <p className="text-xl font-bold text-white">Daily Red Sea</p>
-            <p className="mt-3 max-w-sm leading-relaxed">{tr("Tours, excursions and private transfers for unforgettable days on the Red Sea.","Ausflüge und Privattransfers für unvergessliche Tage am Roten Meer.","Экскурсии и частные трансферы для незабываемого отдыха на Красном море.")}</p>
-            <SocialLinks className="mt-5" dark />
-          </div>
-          <div>
-            <p className="font-semibold text-white">{tr("Explore","Entdecken","Разделы")}</p>
-            <div className="mt-3 space-y-2">
-              <Link className="block hover:text-white" href={localePath(language, "/tours")}>{t("tours")}</Link>
-              <Link className="block hover:text-white" href={localePath(language, "/transfers")}>{t("transfers")}</Link>
-              <Link className="block hover:text-white" href={localePath(language, "/booking")}>{t("booking")}</Link>
-              <Link className="block hover:text-white" href={localePath(language, "/checkout")}>{t("checkout")}</Link>
-              <Link className="block hover:text-white" href={localePath(language, "/about")}>{t("about")}</Link>
-              <Link className="block hover:text-white" href={localePath(language, "/faq")}>FAQ</Link>
-              <Link className="block hover:text-white" href={localePath(language, "/hurghada/fair-prices")}>{tr("Fair price guide","Faire Preise in Hurghada","Честные цены в Хургаде","دليل الأسعار العادلة","Uczciwe ceny w Hurghadzie","赫尔格达公道价格")}</Link>
-            </div>
-          </div>
-          <div>
-            <p className="font-semibold text-white">{tr("Need help?","Brauchst du Hilfe?","Нужна помощь?")}</p>
-            <a className="mt-3 inline-block hover:text-white" href={whatsappUrl()} onClick={() => trackEvent("whatsapp_click", { placement: "footer" })} target="_blank" rel="noopener noreferrer">{tr("Chat on WhatsApp","Über WhatsApp schreiben","Написать в WhatsApp")}</a>
-            <div className="mt-4 space-y-2 text-sm">
-              <a className="block font-semibold text-amber-300 hover:text-amber-200" href={googleReviewUrl} onClick={() => trackEvent("google_review_click", { placement: "footer" })} target="_blank" rel="noopener noreferrer">★ {tr("Review us on Google", "Google-Bewertung abgeben", "Оставить отзыв в Google", "قيّمنا على Google", "Oceń nas na Google", "在 Google 上评价我们")}</a>
-              <Link className="block hover:text-white" href={localePath(language, "/privacy-policy")}>{tr("Privacy Policy","Datenschutz","Политика конфиденциальности","سياسة الخصوصية","Polityka prywatności","隐私政策")}</Link>
-              <Link className="block hover:text-white" href={localePath(language, "/terms-conditions")}>{tr("Terms & Conditions","Allgemeine Geschäftsbedingungen","Условия использования","الشروط والأحكام","Regulamin","条款与条件")}</Link>
-              <Link className="block hover:text-white" href={localePath(language, "/contact")}>{tr("Contact us","Kontakt","Связаться с нами")}</Link>
-              <Link className="flex min-h-11 items-center font-semibold text-white hover:underline" href={language === "ar" ? "/ar/become-a-partner" : "/become-a-partner"}>{({en:"Become a partner",ar:"كن شريكاً معنا",de:"Partner werden",ru:"Стать партнёром",pl:"Zostań partnerem",zh:"成为合作伙伴",it:"Diventa partner"})[language]}</Link>
-              <Link className="block hover:text-white" href="/blog">{language === "de" ? "Blog" : language === "ru" ? "Блог" : language === "ar" ? "المدونة" : language === "pl" ? "Poradnik" : language === "zh" ? "旅游指南" : "Blog"}</Link>
-            </div>
-          </div>
-        </div>
-        <p className="mx-auto mt-10 max-w-7xl border-t border-ink pt-6 text-sm">© {new Date().getFullYear()} Daily Red Sea. {tr("All rights reserved.","Alle Rechte vorbehalten.","Все права защищены.")}</p>
-      </footer>
+
 
 
     </>

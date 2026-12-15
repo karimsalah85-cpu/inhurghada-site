@@ -49,6 +49,8 @@ export type AnalyticsEventData = Record<string, string | number | boolean | unde
 export type ConsentPreferences = { analytics: boolean; marketing: boolean };
 
 export const consentStorageKey = "daily-red-sea-cookie-consent";
+/** Dispatched by the footer link so visitors can change or withdraw consent at any time. */
+export const openPrivacySettingsEvent = "daily-red-sea:open-privacy-settings";
 
 const attributionStorageKey = "daily-red-sea-attribution";
 const attributionKeys = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid", "gclid", "gbraid", "wbraid"] as const;
