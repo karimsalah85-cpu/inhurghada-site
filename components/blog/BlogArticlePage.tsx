@@ -7,6 +7,7 @@ import { getLiveBlogPosts, getLiveTours } from "@/lib/live-content";
 import { blogLanguageAlternates, localizeBlogPost } from "@/lib/blog-localization";
 import { blogPath } from "@/lib/blog-languages";
 import BlogInlineText from "@/components/blog/BlogInlineText";
+import BlogBody from "@/components/blog/BlogBody";
 import { relatedBlogPosts } from "@/lib/related-blog-posts";
 import { absoluteUrl, pageMetadata, siteName } from "@/lib/seo";
 import { localePath } from "@/lib/i18n";
@@ -126,9 +127,7 @@ export async function LocalizedBlogArticle({ params, locale = "en" }: PageProps 
         {post.sections.map((section) => (
           <section key={section.heading} className="mt-10">
             <h2 className="text-2xl font-black">{section.heading}</h2>
-            {section.body.map((paragraph, index) => (
-              <p key={index} className="mt-4 leading-8 text-ink"><BlogInlineText text={paragraph} /></p>
-            ))}
+            <BlogBody paragraphs={section.body} />
           </section>
         ))}
 

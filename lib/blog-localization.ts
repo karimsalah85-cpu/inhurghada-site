@@ -1,9 +1,9 @@
 import type { BlogPost } from "@/data/blog-posts";
 import { locales, type Locale } from "@/lib/i18n";
-import { blogPath, hasBlogTranslation, type TranslatedBlogSlug } from "@/lib/blog-languages";
+import { blogPath, hasBlogTranslation, type BlogTranslation, type GermanRussianBlogSlug, type TranslatedBlogSlug } from "@/lib/blog-languages";
+import { germanBlogTranslations } from "@/lib/blog-localization-de";
 import { italianBlogTranslations } from "@/lib/blog-localization-it";
-
-type BlogTranslation = Partial<Pick<BlogPost, "title" | "metaDescription" | "intro" | "sections" | "faqs">>;
+import { russianBlogTranslations } from "@/lib/blog-localization-ru";
 
 const translations: Record<TranslatedBlogSlug, Record<Exclude<Locale, "en" | "it">, BlogTranslation>> = {
   "egypt-visa-guide-2026": {
@@ -746,8 +746,23 @@ const translations: Record<TranslatedBlogSlug, Record<Exclude<Locale, "en" | "it
   },
 };
 
+// Bookable trips for articles whose English source lists none, or an unrelated one.
+const germanRussianRelatedTours: Partial<Record<GermanRussianBlogSlug, string[]>> = {
+  "private-airport-transfers-in-hurghada-a-practical-guide": ["hurghada-airport-transfer"],
+  "hurghada-to-cairo-day-trip-is-it-worth-it": ["cairo-giza-day-trip-bus", "luxor-private-day-trip"],
+  "hurghada-airport-transfer-times-by-resort-area": ["hurghada-airport-transfer"],
+  "best-orange-bay-day-trips-from-hurghada": ["orange-bay", "orange-bay-half-day-speedboat"],
+  "snorkeling-trips-for-non-swimmers-in-hurghada": ["orange-bay", "mahmya-island"],
+  "red-sea-water-temperature-by-month": ["full-day-snorkeling", "beginner-scuba-diving"],
+};
+
 export function localizeBlogPost(post: BlogPost, locale: Locale): BlogPost {
   if (locale === "en") return post;
+  if (locale === "de" || locale === "ru") {
+    const regional = post.slug as GermanRussianBlogSlug;
+    const translation = (locale === "de" ? germanBlogTranslations : russianBlogTranslations)[regional];
+    if (translation) return { ...post, ...translation, relatedTourSlugs: germanRussianRelatedTours[regional] ?? post.relatedTourSlugs };
+  }
   const slug = post.slug as TranslatedBlogSlug;
   const t = locale === "it" ? italianBlogTranslations[slug] : translations[slug]?.[locale];
   return t ? { ...post, ...t } : post;
