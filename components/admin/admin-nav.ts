@@ -44,6 +44,7 @@ export const adminNav: AdminNavGroup[] = [
       { href: "/admin/finance/payments-to-record", label: "Payments to record", permissions: ["finance"] },
       { href: "/admin/finance/cancellations", label: "Cancellations", permissions: ["finance"] },
       { href: "/admin/finance/credit-notes", label: "Credit notes", permissions: ["finance"] },
+      { href: "/admin/finance/gift-vouchers", label: "Gift vouchers", permissions: ["finance"] },
       { href: "/admin/finance/vat", label: "VAT", permissions: ["finance"] },
     ], keywords: "expenses pnl profit loss margins vat credit notes payments cash accountant export" },
     { label: "Insights", icon: ChartNoAxesCombined, pages: [

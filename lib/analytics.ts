@@ -6,6 +6,8 @@ export type AnalyticsEventName =
   | "search"
   | "booking_start"
   | "booking_complete"
+  | "gift_request_open"
+  | "gift_request_submit"
   | "whatsapp_click"
   | "google_review_click"
   | "phone_click"

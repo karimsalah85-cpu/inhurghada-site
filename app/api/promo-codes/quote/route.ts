@@ -6,6 +6,7 @@ import { validateBookingInput } from "@/lib/booking-validation";
 import { createRequiredAdminClient } from "@/utils/supabase/admin";
 import { normalizePromoCode, quotePromo, type PromoCode } from "@/lib/promo-codes";
 import { rateLimitShared } from "@/lib/rate-limit";
+import { isGiftCode, quoteGift, type GiftVoucher } from "@/lib/gift-vouchers";
 import { hasValidRequestOrigin } from "@/lib/request-origin";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 export async function POST(request: NextRequest) {
@@ -24,6 +25,12 @@ export async function POST(request: NextRequest) {
     if (datePrices.error) return json({ error: datePrices.error }, 503);
     const pricing = calculateBookingPrice(validation.data, tours, datePrices.lookup);
     if (!pricing.data) return json({ error: pricing.error }, 400);
+    if (isGiftCode(code)) {
+      const { data: voucher, error: giftError } = await supabase.from("gift_vouchers").select("code, status, expires_on, tour_slug, currency, amount").eq("code", code).maybeSingle();
+      if (giftError) return json({ error: "Gift vouchers are temporarily unavailable." }, 503);
+      if (!voucher) return json({ error: "This gift voucher code is not valid." }, 400);
+      return json({ quote: quoteGift(voucher as GiftVoucher, pricing.data.amount, pricing.data.currency, validation.data.tourSlug) });
+    }
     const { data, error } = await supabase.from("promo_codes").select("*").eq("code", code).maybeSingle();
     if (error) return json({ error: "Promo codes are temporarily unavailable." }, 503);
     if (!data) return json({ error: "Promo code is invalid, expired or not eligible for this booking." }, 400);

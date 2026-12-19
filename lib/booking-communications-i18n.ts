@@ -1,6 +1,7 @@
 import { referralNotificationCopy } from "@/lib/referral-notification-copy";
 import { referralCopy, referralProgramCopy } from "@/lib/referral-i18n";
 import { isLocale, localePath, type Locale } from "@/lib/i18n";
+import { giftText } from "@/lib/gift-i18n";
 import { emailButton, emailDetails, emailHeading, emailIntro, emailPanel, emailParagraph, emailRow, emailSignoff, emailSite, emailTheme, emailWhatsappLabel, escapeHtml, renderEmail, safeEmailUrl, type EmailDetailRow } from "@/lib/email/layout";
 
 export function bookingLocale(value?: string | null): Locale {
@@ -51,7 +52,7 @@ const ticketCopy: Record<Locale, { eyebrow: string; heading: string; ticket: str
   it: { eyebrow: "Prenotazione ricevuta", heading: "Prenotazione fatta. Ci vediamo sul Mar Rosso.", ticket: "Biglietto dell'escursione", ticketIntro: "Mostra questo codice QR alla guida o all'autista il giorno dell'escursione. Ogni escursione ha il proprio biglietto.", openTicket: "Apri il biglietto" },
 };
 
-export function buildCustomerConfirmationEmail(input: { locale?: string | null; customerName: string; reference: string; itemName?: string; date?: string; time?: string; travelers?: string; pickup?: string; amount?: number; currency?: string; tickets?: ConfirmationTicket[]; whatsappUrl?: string }) {
+export function buildCustomerConfirmationEmail(input: { locale?: string | null; customerName: string; reference: string; itemName?: string; date?: string; time?: string; travelers?: string; pickup?: string; amount?: number; currency?: string; tickets?: ConfirmationTicket[]; whatsappUrl?: string; /** Prepaid by gift voucher; the total then shows what is left to pay. */ gift?: { code: string; amount: number } }) {
   const locale = bookingLocale(input.locale);
   const t = copy[locale];
   return {
@@ -77,9 +78,15 @@ function buildConfirmationHtml(input: Parameters<typeof buildCustomerConfirmatio
       [t.travelers, input.travelers], [t.meetingPoint, input.pickup],
     ].filter((row): row is [string, string] => Boolean(row[1])).map(([label, value]) => ({ label, value }))),
   ];
+  const format = (value: number) => {
+    const currency = (input.currency || "").toUpperCase();
+    try { return new Intl.NumberFormat(locale, { style: "currency", currency }).format(value); } catch { return `${value.toFixed(2)} ${currency}`; }
+  };
   let money = "";
   if (input.amount !== undefined && input.currency) {
-    try { money = new Intl.NumberFormat(locale, { style: "currency", currency: input.currency.toUpperCase() }).format(input.amount); } catch { money = `${input.amount.toFixed(2)} ${input.currency.toUpperCase()}`; }
+    const prepaid = input.gift ? Math.min(input.gift.amount, input.amount) : 0;
+    if (prepaid > 0) rows.push({ label: `${giftText(locale).voucher} ${input.gift!.code}`, value: `−${format(prepaid)}` });
+    money = format(Math.max(0, input.amount - prepaid));
   }
   const tickets = (input.tickets || []).filter((ticket) => safeEmailUrl(ticket.url) && safeEmailUrl(ticket.imageSrc));
   const ticketHtml = tickets.map((ticket, index) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 14px;background:${palette.tint};border-radius:14px;"><tr>

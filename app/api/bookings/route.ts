@@ -13,6 +13,7 @@ import {
   sendWhatsAppMessage,
 } from "@/lib/booking-service";
 import { createInvoicePdf } from "@/lib/invoice-service";
+import { isGiftCode } from "@/lib/gift-vouchers";
 import { renderQrCodePng } from "@/lib/pdf/qrcode";
 import { maxTicketTrips, ticketUrl } from "@/lib/ticket-token";
 import type { EmailAttachment } from "@/lib/booking-service";
@@ -148,9 +149,11 @@ export async function POST(request: NextRequest) {
     const proposedReference = `${bookingType === "transfer" ? "DRS-T" : "DRS"}-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${randomBytes(3).toString("hex").toUpperCase()}`;
     const { idempotencyKey, ...materialRequest } = body;
     const requestHash = bookingRequestHash(materialRequest);
-    const { data: reservation, error: bookingError } = await supabase.rpc("reserve_booking_with_referral", {
+    // A gift voucher code goes in the same box as a promo code; it is redeemed as a prepayment in the same transaction.
+    const giftCode = isGiftCode(body.promoCode) ? body.promoCode.trim().toUpperCase() : null;
+    const reservationArgs = {
       p_pricing_snapshot: pricing.data.pricingSnapshot,
-      p_promo_code: body.promoCode || null,
+      p_promo_code: giftCode ? null : body.promoCode || null,
       p_referral_code: body.referralCode || null,
       p_redeem_units: redeemReferralUnits,
       p_idempotency_key: idempotencyKey,
@@ -174,11 +177,15 @@ export async function POST(request: NextRequest) {
       p_currency: currency,
       p_locale: body.locale,
       p_items: body.tourSlug === "multi-trip" ? body.cartItems.map((item) => ({ tour_slug: item.tourSlug, date: item.date, time: item.time, places: item.adults + item.youth + item.infants })) : null,
-    });
+    };
+    // reserve_booking_with_gift runs reserve_booking_with_referral and redeems the voucher in the same transaction.
+    const { data: reservation, error: bookingError } = giftCode
+      ? await supabase.rpc("reserve_booking_with_gift", { ...reservationArgs, p_gift_code: giftCode })
+      : await supabase.rpc("reserve_booking_with_referral", reservationArgs);
     if (bookingError) {
       console.error("Booking database save failed", bookingError);
       const conflictMessage = /different booking details/i.test(bookingError.message || "") ? bookingError.message : null;
-      const capacityMessage = /promo code|sold out|places remain|capacity|unavailable/i.test(bookingError.message || "") ? bookingError.message : null;
+      const capacityMessage = /promo code|gift voucher|sold out|places remain|capacity|unavailable/i.test(bookingError.message || "") ? bookingError.message : null;
       return bookingJson({ success: false, error: conflictMessage || capacityMessage || "We could not save your booking. Please try again or contact us on WhatsApp." }, { status: conflictMessage ? 409 : capacityMessage ? 409 : 503 });
     }
     const persisted = reservation as { booking?: { id?: string; reference?: string; amount?: number | string; promo_code?: string; discount_amount?: number | string; trip_id?: string; referral_code?: string; referral_discount_percent?: number | string; referral_discount_amount?: number | string; referral_reward_units_redeemed?: number; referral_status?: string }; replayed?: boolean } | null;
@@ -187,7 +194,12 @@ export async function POST(request: NextRequest) {
     const reference = persisted?.booking?.reference;
     if (!bookingId || !reference) return bookingJson({ success: false, error: "We could not confirm the saved booking." }, { status: 503 });
     const amount = Number(persisted.booking?.amount ?? calculatedAmount);
-    const settledPrice = `${currencySymbol}${amount.toFixed(2)} total`;
+    const giftRedemption = (reservation as { gift?: { code?: string; amount?: number | string } } | null)?.gift;
+    const gift = giftRedemption?.code && Number(giftRedemption.amount) > 0 ? { code: giftRedemption.code, amount: Math.min(Number(giftRedemption.amount), amount) } : undefined;
+    const dueOnArrival = Math.max(0, amount - (gift?.amount ?? 0));
+    const settledPrice = gift
+      ? `${currencySymbol}${amount.toFixed(2)} total · ${currencySymbol}${gift.amount.toFixed(2)} paid by gift voucher · ${currencySymbol}${dueOnArrival.toFixed(2)} on arrival`
+      : `${currencySymbol}${amount.toFixed(2)} total`;
     const referralDiscountPercent = Number(persisted?.booking?.referral_discount_percent || 0);
     const referralDiscountAmount = Number(persisted?.booking?.referral_discount_amount || 0);
     bookingNotes = [
@@ -195,6 +207,7 @@ export async function POST(request: NextRequest) {
       persisted?.booking?.trip_id ? `Trip ID: ${persisted.booking.trip_id}` : "",
       persisted?.booking?.promo_code ? `Promo code: ${persisted.booking.promo_code} · Discount: ${currencySymbol}${Number(persisted.booking.discount_amount || 0).toFixed(2)}` : "",
       referralDiscountPercent > 0 ? `Referral discount: ${referralDiscountPercent}% · ${currencySymbol}${referralDiscountAmount.toFixed(2)}` : "",
+      gift ? `Gift voucher: ${gift.code} · Prepaid: ${currencySymbol}${gift.amount.toFixed(2)} · Cash on arrival: ${currencySymbol}${dueOnArrival.toFixed(2)}` : "",
     ].filter(Boolean).join("\n");
     const message = buildBookingMessage({
       reference,
@@ -225,7 +238,7 @@ export async function POST(request: NextRequest) {
       reference, issuedAt: new Date(), customerName, customerEmail, customerPhone: phone,
       itemName: localizedItemName,
       quantity: guestCount, travelerSummary: localizedGuestSummary, amount, currency: currency.toLowerCase(),
-      paymentMethod: "Cash on arrival", date: body.date, time: body.time || extractBookingValue(String(body.message || ""), "Time"), hotel: pickupOrMeetingPoint,
+      paymentMethod: gift ? `Gift voucher ${gift.code} (${currencySymbol}${gift.amount.toFixed(2)} prepaid) · ${currencySymbol}${dueOnArrival.toFixed(2)} cash on arrival` : "Cash on arrival", date: body.date, time: body.time || extractBookingValue(String(body.message || ""), "Time"), hotel: pickupOrMeetingPoint,
       tripLines: localizedTripLines,
       locale: body.locale,
       tourSlug: body.tourSlug || undefined,
@@ -266,7 +279,7 @@ export async function POST(request: NextRequest) {
             locale, customerName, reference, itemName: localizedItemName, date: body.date,
             time: body.time || undefined, travelers: localizedGuestSummary,
             pickup: pickupOrMeetingPoint || undefined, amount, currency,
-            tickets: customerTickets.tickets,
+            tickets: customerTickets.tickets, gift,
             whatsappUrl: buildWhatsAppLink(bookingWhatsApp, `Daily Red Sea booking ${reference}`),
           });
           return sendBookingEmail(customerEmail, customerConfirmation.subject, customerConfirmation.html, [confirmationAttachment, ...customerTickets.attachments]);
@@ -285,6 +298,8 @@ export async function POST(request: NextRequest) {
       bookingConfirmationPdf: confirmationPdf.toString("base64"),
       paymentUrl: null,
       paymentStatus: "cash-on-arrival",
+      giftPaid: gift?.amount ?? 0,
+      amountDueOnArrival: dueOnArrival,
       referralDiscountPercent,
       referralDiscountAmount,
       referralRewardUnitsRedeemed: Number(persisted?.booking?.referral_reward_units_redeemed || 0),

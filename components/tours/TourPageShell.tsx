@@ -1,6 +1,7 @@
 import { TourPricingProvider } from "@/components/tours/TourPricingContext";
 import { Suspense } from "react";
 import BookingForm from "@/components/booking/BookingForm";
+import { giftAdultPrice, giftEligible } from "@/lib/gift-vouchers";
 import TourDetails from "@/components/tours/TourDetails";
 import type { Tour } from "@/data/tours";
 import Link from "next/link";
@@ -173,6 +174,7 @@ export default function TourPageShell({ tour, locale = "en", relatedTourCandidat
                   requiresMarinaTransferChoice={tour.requiresMarinaTransferChoice}
                   bookingLeadTime={tour.bookingLeadTime}
                   currency={tour.currency}
+                  giftAdultPrice={giftEligible(tour) ? giftAdultPrice(tour) : undefined}
                   operatingWeekdays={tour.operatingWeekdays}
                   fulfillmentType={tour.fulfillmentType}
                   meetingPoint={tour.departureMarina}

@@ -38,6 +38,8 @@ import type { DestinationSlug } from "@/lib/destinations";
 import { freeCancellationHours, isOperatingDate, isQuadTour, nextDepartures, nextOperatingDate, tourMinimumAge, type FulfillmentType } from "@/lib/tour-booking";
 import BookableDatePicker from "@/components/booking/BookableDatePicker";
 import NextDateCards from "@/components/booking/NextDateCards";
+import GiftRequestForm from "@/components/booking/GiftRequestForm";
+import { giftText } from "@/lib/gift-i18n";
 import PhoneNumberInput from "@/components/booking/PhoneNumberInput";
 import { validatePhoneNumber } from "@/lib/phone";
 
@@ -120,6 +122,8 @@ type BookingFormProps = {
   requiresMarinaTransferChoice?: boolean;
   bookingLeadTime?: "next-day-before-15";
   currency?: "USD" | "EUR" | "SAR";
+  /** Set when the trip can be bought as a gift: the per-adult gift price. */
+  giftAdultPrice?: number;
   operatingWeekdays?: number[];
   fulfillmentType?: FulfillmentType;
   meetingPoint?: string;
@@ -195,7 +199,7 @@ Object.assign(chineseBookingCopy, { "Group price per person": "团体每人价�
 Object.assign(polishBookingCopy, { "Group price per person": "Cena grupowa za osobę", "travelers": "os." });
 const italianBookingCopy: Record<string, string> = {"Booking submission failed.": "Invio della prenotazione non riuscito.", "travelers": "viaggiatori", "Please select at least one adult.": "Seleziona almeno un adulto.", "This excursion does not operate on the selected weekday. Choose another date.": "Questa escursione non si svolge nel giorno della settimana selezionato. Scegli un'altra data.", "Choose your transfer pickup area.": "Scegli la zona di prelievo per il transfer.", "Every diver must hold a valid diving license for this booking.": "Per questa prenotazione ogni subacqueo deve possedere un brevetto valido.", "Every quad-tour participant must be at least 9 years old.": "Ogni partecipante al giro in quad deve avere almeno 9 anni.", "Please enter a valid WhatsApp phone number including the country code.": "Inserisci un numero WhatsApp valido, completo di prefisso internazionale.", "From": "Da", "person": "persona", "Clear local price · pickup confirmed after booking": "Prezzo locale chiaro · prelievo confermato dopo la prenotazione", "Date": "Data", "Sold out or not enough places for this group.": "Esaurito o posti insufficienti per questo gruppo.", "Available": "Disponibile", "places remaining": "posti rimasti", "Start time": "Orario di partenza", "Time": "Orario", "Valid diving license required": "Brevetto subacqueo valido obbligatorio", "Every diver must hold a valid scuba diving license and bring proof on the trip.": "Ogni subacqueo deve possedere un brevetto valido e portarlo con sé il giorno dell'uscita.", "Minimum age: 9 years": "Età minima: 9 anni", "Every participant must be at least 9 years old on the day of the tour.": "Ogni partecipante deve avere almeno 9 anni il giorno dell'escursione.", "Select your private boat": "Scegli la tua barca privata", "Extra hour": "Ora extra", "Select your package": "Scegli il tuo pacchetto", "Travelers and island entrance": "Viaggiatori e ingresso all'isola", "Adults": "Adulti", "entrance each": "ingresso ciascuno", "total per booking": "totale per prenotazione", "each": "ciascuno", "Group price per person": "Prezzo di gruppo a persona", "Youth (4–10)": "Ragazzi (4–10)", "Infants": "Neonati", "Free of charge": "Gratis", "Optional add-ons": "Extra facoltativi", "per person": "a persona", "Do you require transfer to Hurghada marina?": "Ti serve il transfer alla marina di Hurghada?", "No": "No", "Yes": "Sì", "Select pickup area": "Seleziona la zona di prelievo", "Optional extras": "Extra facoltativi", "Total": "Totale", "Cash on arrival · no online payment": "Contanti all'arrivo · nessun pagamento online", "Sold out": "Esaurito", "Book now": "Prenota ora", "Added to your trip cart.": "Aggiunta al carrello escursioni.", "Add to trip cart": "Aggiungi al carrello", "View cart": "Vedi il carrello", "at": "alle", "Cash on arrival": "Contanti all'arrivo", "Tell us about yourself": "Parlaci di te", "Required field": "Campo obbligatorio", "Full name": "Nome e cognome", "Enter your full name": "Inserisci nome e cognome", "Email address": "Indirizzo e-mail", "WhatsApp number": "Numero WhatsApp", "We'll use this number for booking confirmation and pickup details.": "Useremo questo numero per la conferma della prenotazione e i dettagli del prelievo.", "Pickup location": "Luogo di prelievo", "optional": "facoltativo", "Hotel name or full pickup address": "Nome dell'hotel o indirizzo completo di prelievo", "Required so we can confirm your pickup on WhatsApp.": "Necessario per confermare il prelievo su WhatsApp.", "ID or passport required before the trip": "Documento d'identità o passaporto richiesto prima dell'escursione", "A valid ID or passport is mandatory for trip permit reasons. Please make sure you have it available before your experience.": "Un documento d'identità o passaporto valido è obbligatorio per i permessi dell'escursione. Assicurati di averlo a disposizione prima dell'esperienza.", "I confirm that every diver holds a valid scuba diving license and will bring proof on the trip.": "Confermo che ogni subacqueo possiede un brevetto valido e lo porterà con sé.", "I confirm that every participant is at least 9 years old.": "Confermo che ogni partecipante ha almeno 9 anni.", "Preferred guide language": "Lingua preferita per la guida", "Special requests": "Richieste particolari", "Anything we should know?": "C'è qualcosa che dovremmo sapere?", "Before booking, please review our": "Prima di prenotare, consulta le nostre", "cancellation policy": "condizioni di cancellazione", "By submitting, you agree to our terms and conditions.": "Inviando la richiesta accetti i nostri termini e condizioni.", "Sending booking…": "Invio della prenotazione…", "Change date or travelers": "Modifica data o viaggiatori"};
 
-export default function BookingForm({ tourName, tourSlug, destinationSlug = "hurghada", pickupZones = [], price, originalPrice, priceUnit, pricingMode = "per-person", duration, location, participantPricing, groupPricing, groupSize, availableTimes, ageBands, boatOptions, packageOptions, entrancePricing, bookingExtras = [], requiresMarinaTransferChoice = false, bookingLeadTime, currency = "USD", operatingWeekdays, fulfillmentType = "hotel_pickup", meetingPoint }: BookingFormProps) {
+export default function BookingForm({ tourName, tourSlug, destinationSlug = "hurghada", pickupZones = [], price, originalPrice, priceUnit, pricingMode = "per-person", duration, location, participantPricing, groupPricing, groupSize, availableTimes, ageBands, boatOptions, packageOptions, entrancePricing, bookingExtras = [], requiresMarinaTransferChoice = false, bookingLeadTime, currency = "USD", giftAdultPrice, operatingWeekdays, fulfillmentType = "hotel_pickup", meetingPoint }: BookingFormProps) {
   const idempotencyKey = useRef<string | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -394,7 +398,9 @@ export default function BookingForm({ tourName, tourSlug, destinationSlug = "hur
         date,
         time,
         travelers: travelerText,
-        total: formatPrice(String(data.booking.amount), currency),
+        total: Number(data.giftPaid) > 0
+          ? `${formatPrice(String(data.amountDueOnArrival), currency)} · ${giftText(language).voucher} −${formatPrice(String(data.giftPaid), currency)}`
+          : formatPrice(String(data.booking.amount), currency),
         customerEmailSent: Boolean(data.customerEmailSent),
         whatsappSent: Boolean(data.whatsappSent),
         bookingConfirmationPdf: String(data.bookingConfirmationPdf || ""),
@@ -480,6 +486,7 @@ export default function BookingForm({ tourName, tourSlug, destinationSlug = "hur
         }} className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-ocean-soft bg-ocean-tint py-4 font-bold text-ocean-dark hover:bg-ocean-soft">{tr("Add to trip cart", "Zum Reisewarenkorb", "Добавить в корзину", "أضف إلى سلة الرحلات")} <ShoppingCart size={18}/></button>
         {cartMessage ? <p className="mt-3 text-center text-sm font-semibold text-emerald-700">{cartMessage} <Link href={localePath(language, "/cart")} className="underline">{tr("View cart", "Warenkorb ansehen", "Открыть корзину", "عرض السلة")}</Link></p> : null}
         {error && <p role="alert" className="mt-3 text-center text-sm text-rose-600">{error}</p>}
+        {giftAdultPrice ? <GiftRequestForm tourSlug={tourSlug} tourName={tourName} adultPrice={giftAdultPrice} currency={currency} defaultCountry={destinationSlug === "jeddah" ? "SA" : "EG"} /> : null}
       </> : <form onSubmit={submit} aria-busy={submitting} className="mt-6 space-y-4">
         <input name="website" value={website} onChange={(event) => setWebsite(event.target.value)} tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
         {transferRequired ? <p className="text-sm text-emerald-900">{transferText.selected}: {transferArea} · {transferTripText}.{transferSummary ? ` ${transferSummary}.` : ""} {transferNotice}</p> : null}
