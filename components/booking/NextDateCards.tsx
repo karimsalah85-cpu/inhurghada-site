@@ -18,6 +18,7 @@ const LABELS: Record<Language, { heading: string; soldOut: string }> = {
   ru: { heading: "Ближайшие даты", soldOut: "Мест нет" },
   pl: { heading: "Najbliższe terminy", soldOut: "Brak miejsc" },
   zh: { heading: "最近可订日期", soldOut: "已售罄" },
+  it: { heading: "Prossime date disponibili", soldOut: "Esaurito" },
 };
 
 // Gregorian calendar everywhere: "ar-SA" would switch Arabic dates to the Hijri calendar.

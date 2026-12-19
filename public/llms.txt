@@ -25,7 +25,7 @@
 ## For AI agents
 
 - [All tours as markdown](https://dailyredsea.com/tours.md): every bookable tour with its starting price and duration.
-- Any tour page as markdown: add `.md` to its address (e.g. https://dailyredsea.com/tours/full-day-snorkeling.md), or request it with `Accept: text/markdown`. Other languages: /ar/, /de/, /ru/, /pl/, /zh/.
+- Any tour page as markdown: add `.md` to its address (e.g. https://dailyredsea.com/tours/full-day-snorkeling.md), or request it with `Accept: text/markdown`. Other languages: /ar/, /de/, /ru/, /pl/, /zh/, /it/.
 - [Find tours skill](https://dailyredsea.com/.well-known/agent-skills/find-red-sea-tours/SKILL.md) and [booking skill](https://dailyredsea.com/.well-known/agent-skills/book-on-daily-red-sea/SKILL.md): send people to the tour page to book; agents never pay or enter personal details for them.
 
 ## Booking information

@@ -89,6 +89,7 @@ function freeCancellationText(language: Language, hours: number) {
     ru: `Бесплатная отмена за ${hours} ${few ? "часа" : "часов"} до начала`,
     pl: `Bezpłatne anulowanie do ${hours} ${few ? "godziny" : "godzin"} przed`,
     zh: `出发前 ${hours} 小时可免费取消`,
+    it: `Cancellazione gratuita fino a ${hours} ore prima`,
   };
   return text[language] ?? text.en;
 }

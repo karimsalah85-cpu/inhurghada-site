@@ -11,7 +11,7 @@ Daily Red Sea (https://dailyredsea.com) is a Hurghada-based tour operator. Every
 
 1. Get the full list: `https://dailyredsea.com/tours.md`. It groups tours by place, with the starting price, currency and duration.
 2. Open a tour: `https://dailyredsea.com/tours/<slug>.md`. It gives the price, where and when the tour runs, pickup or meeting point, highlights, itinerary, what is included and not included, what to bring, who it is not suitable for, the cancellation window and FAQs.
-3. Other languages: add the language before the path, e.g. `https://dailyredsea.com/de/tours/<slug>.md` (ar, de, ru, pl, zh).
+3. Other languages: add the language before the path, e.g. `https://dailyredsea.com/de/tours/<slug>.md` (ar, de, ru, pl, zh, it).
 4. You can also ask for any of these pages with the header `Accept: text/markdown`.
 
 ## Notes

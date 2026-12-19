@@ -49,8 +49,8 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   if (isStaticAssetPath(pathname)) return NextResponse.next();
   // Markdown twins for AI agents: `/tours/<slug>.md`, `/tours.md`, `/index.md`,
   // or any of those pages requested with `Accept: text/markdown`.
-  const markdownPage = /^(?:\/(?:ar|de|ru|pl|zh))?(?:\/|\/index\.md|\/tours(?:\/[a-z0-9-]{1,100})?(?:\.md)?)$/.test(pathname)
-    || /^\/(?:ar|de|ru|pl|zh)(?:\.md)?$/.test(pathname);
+  const markdownPage = /^(?:\/(?:ar|de|ru|pl|zh|it))?(?:\/|\/index\.md|\/tours(?:\/[a-z0-9-]{1,100})?(?:\.md)?)$/.test(pathname)
+    || /^\/(?:ar|de|ru|pl|zh|it)(?:\.md)?$/.test(pathname);
   if (markdownPage && (request.method === "GET" || request.method === "HEAD") && (pathname.endsWith(".md") || (request.headers.get("accept") || "").includes("text/markdown"))) {
     const target = request.nextUrl.clone();
     target.pathname = `/api/agent/markdown${pathname === "/" ? "" : pathname}`;
