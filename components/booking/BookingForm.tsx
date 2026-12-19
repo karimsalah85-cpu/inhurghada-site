@@ -36,6 +36,7 @@ import { excursionTransferAreas, excursionTransferQuote, marinaTransferAreas, of
 import type { DestinationSlug } from "@/lib/destinations";
 import { isOperatingDate, isQuadTour, nextDepartures, nextOperatingDate, tourMinimumAge, type FulfillmentType } from "@/lib/tour-booking";
 import BookableDatePicker from "@/components/booking/BookableDatePicker";
+import NextDateCards from "@/components/booking/NextDateCards";
 import PhoneNumberInput from "@/components/booking/PhoneNumberInput";
 import { validatePhoneNumber } from "@/lib/phone";
 
@@ -49,7 +50,7 @@ const STEP_LABELS: Record<Language, [string, string, string]> = {
   it: ["Escursione", "I tuoi dati", "Conferma"],
 };
 
-function BookingSteps({ current, language }: { current: 1 | 2 | 3; language: Language }) {
+function BookingSteps({ current, language, onStepSelect }: { current: 1 | 2 | 3; language: Language; onStepSelect?: (step: 1 | 2) => void }) {
   const labels = STEP_LABELS[language] ?? STEP_LABELS.en;
   return (
     <ol className="mb-6 flex items-center gap-2 text-xs font-semibold" aria-label={`Step ${current} of 3`}>
@@ -58,10 +59,17 @@ function BookingSteps({ current, language }: { current: 1 | 2 | 3; language: Lan
         const state = step < current ? "done" : step === current ? "current" : "upcoming";
         return (
           <li key={label} className="flex flex-1 items-center gap-2 last:flex-none">
-            <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] tabular-nums ${state === "current" ? "bg-ocean-dark text-white" : state === "done" ? "bg-emerald-500 text-white" : "bg-surface-muted text-muted"}`}>
-              {state === "done" ? <Check size={13} aria-hidden="true" /> : step}
-            </span>
-            <span className={state === "upcoming" ? "truncate text-muted" : "truncate text-ink"}>{label}</span>
+            {(() => {
+              const content = <>
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] tabular-nums ${state === "current" ? "bg-ocean-dark text-white" : state === "done" ? "bg-emerald-500 text-white" : "bg-surface-muted text-muted"}`}>
+                  {state === "done" ? <Check size={13} aria-hidden="true" /> : step}
+                </span>
+                <span className={state === "upcoming" ? "truncate text-muted" : "truncate text-ink"}>{label}</span>
+              </>;
+              return state === "done" && onStepSelect && step < 3
+                ? <button type="button" onClick={() => onStepSelect(step as 1 | 2)} className="flex min-w-0 items-center gap-2 rounded-full hover:underline focus:outline-none focus:ring-4 focus:ring-ocean-tint">{content}</button>
+                : <span className="flex min-w-0 items-center gap-2" aria-current={state === "current" ? "step" : undefined}>{content}</span>;
+            })()}
             {step < 3 ? <span className="hidden h-px flex-1 bg-line sm:block" aria-hidden="true" /> : null}
           </li>
         );
@@ -394,12 +402,12 @@ export default function BookingForm({ tourName, tourSlug, destinationSlug = "hur
 
   return (
     <div className="rounded-3xl border border-line bg-white p-5 shadow-xl sm:p-7">
-      <BookingSteps current={step === "select" ? 1 : 2} language={language} />
+      <BookingSteps current={step === "select" ? 1 : 2} language={language} onStepSelect={() => setStep("select")} />
       <div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-muted">{tr("From", "Ab", "От")} {originalPrice && Number(originalPrice) > adultPrice ? <span className="mr-2 text-sm text-muted line-through">{formatPrice(originalPrice, currency)}</span> : null}<span className="text-2xl font-black text-ink">{formatPrice(String(adultPrice), currency)}</span> / {priceUnit || tr("person", "Person", "человека")}</p><p className="mt-1 text-sm font-medium text-emerald-700">{meetingPointProduct ? (ar ? "سعر واضح · نقطة التجمع موضحة قبل الحجز" : "Clear local price · meeting point shown before booking") : tr("Clear local price · pickup confirmed after booking", "Klarer lokaler Preis · Abholung nach Buchung bestätigt", "Понятная местная цена · трансфер подтверждается после бронирования")}</p></div><ShieldCheck className="text-emerald-600" /></div>
       {step === "select" ? <>
         <div className="mt-6 space-y-4">
+          <NextDateCards dates={upcomingDepartures} value={date} tourSlug={tourSlug} language={language} onSelect={(selectedDate) => { setDate(selectedDate); trackEvent("date_selected", { item_id: tourSlug, date: selectedDate, source: "next_available" }); }}/>
           <div className="block text-sm font-bold text-ink">{tr("Date", "Datum", "Дата")} <RequiredMark/><BookableDatePicker value={date} minimumDate={minimumDate} operatingWeekdays={operatingWeekdays} locale={language} onChange={(selectedDate) => { setDate(selectedDate); trackEvent("date_selected", { item_id: tourSlug, date: selectedDate }); }}/></div>
-          {operatingWeekdays?.length ? <div className="flex flex-wrap gap-2" aria-label={ar ? "المواعيد القادمة" : "Next departures"}>{upcomingDepartures.map((departure) => <button key={departure} type="button" onClick={() => setDate(departure)} className={`rounded-full border px-3 py-2 text-xs font-bold ${date === departure ? "border-ocean-dark bg-ocean-dark text-white" : "border-line bg-white text-ink"}`}>{new Intl.DateTimeFormat(ar ? "ar-SA" : "en-SA", { weekday: "short", month: "short", day: "numeric", timeZone: "Asia/Riyadh" }).format(new Date(`${departure}T12:00:00Z`))}</button>)}</div> : null}
           {availability?.managed ? <p className={`rounded-xl p-3 text-sm font-bold ${unavailable ? "bg-rose-50 text-rose-800" : "bg-emerald-50 text-emerald-800"}`}>{unavailable ? tr("Sold out or not enough places for this group.", "Ausverkauft oder nicht genügend Plätze für diese Gruppe.", "Нет мест или недостаточно мест для этой группы.") : remainingPlaces === 9999 ? tr("Available", "Verfügbar", "Доступно") : `${remainingPlaces} ${tr("places remaining", "Plätze verfügbar", "мест осталось")}`}</p> : null}
           {timeChoices.length ? <fieldset className="block"><legend className="text-sm font-bold text-ink">{tr("Start time", "Startzeit", "Время начала")} <RequiredMark/></legend><div role="radiogroup" aria-label={tr("Start time", "Startzeit", "Время начала")} className="mt-2 grid grid-cols-3 gap-2">{timeChoices.map((option) => <button key={option} type="button" role="radio" aria-checked={time === option} onClick={() => { setTime(option); trackEvent("time_selected", { item_id: tourSlug, time: option }); }} className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-3 text-sm font-bold transition focus:outline-none focus:ring-4 focus:ring-ocean-tint ${time === option ? "border-ocean-dark bg-ocean-dark text-white" : "border-line bg-white text-ink hover:border-ocean"}`}><Clock3 size={16} aria-hidden="true"/>{option}</button>)}</div></fieldset> : <label className="block text-sm font-bold text-ink">{tr("Time", "Uhrzeit", "Время")} <RequiredMark/><div className="relative mt-1"><Clock3 className="absolute left-3 top-3 text-muted" size={18}/><select required value={time} onChange={(event) => setTime(event.target.value)} className="w-full appearance-none rounded-xl border border-line bg-white px-10 py-3 font-medium text-ink outline-none transition focus:border-ocean focus:ring-4 focus:ring-ocean-tint">{times.map((option) => <option key={option}>{option === "Time confirmed by WhatsApp" ? tr(option, "Uhrzeit wird per WhatsApp bestätigt", "Время подтверждается в WhatsApp") : option}</option>)}</select><ChevronDown className="absolute right-3 top-3 text-muted" size={18}/></div></label>}
         </div>

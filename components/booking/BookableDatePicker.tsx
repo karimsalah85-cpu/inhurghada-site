@@ -23,7 +23,7 @@ export default function BookableDatePicker({ value, minimumDate, operatingWeekda
   });
   const container = useRef<HTMLDivElement>(null);
   const rtl = locale === "ar";
-  const calendarLocale = locale === "zh" ? "zh-CN" : locale === "ar" ? "ar-SA" : locale;
+  const calendarLocale = locale === "zh" ? "zh-CN" : locale === "ar" ? "ar-EG" : locale; // ar-SA would switch to the Hijri calendar
   const selectedDate = dateFromIso(value);
 
   useEffect(() => {
