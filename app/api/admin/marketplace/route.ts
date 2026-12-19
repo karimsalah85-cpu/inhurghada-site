@@ -29,11 +29,12 @@ export async function POST(request:NextRequest){
   break;
  case 'document':{
   result=await auth.client.rpc('marketplace_review_document',{p_id:body.id,p_state:body.state,p_reason:body.reason||''});
-  if(!result.error&&result.data&&body.state==='rejected'){const db=createAdminClient();const document=db&&(await db.from('supplier_documents').select('supplier_id').eq('id',body.id).maybeSingle()).data;if(db&&document)await notifyReviewDecision(db,document.supplier_id,'rejected',String(body.reason||''));}
+  if(!result.error&&result.data&&body.state==='rejected'){const db=createAdminClient();const document=db&&(await db.from('supplier_documents').select('supplier_id').eq('id',body.id).maybeSingle()).data;if(db&&document)await notifyReviewDecision(db,document.supplier_id,'changes',String(body.reason||''));}
   break;
  }
  case 'resource':result=await auth.client.rpc('marketplace_save_resource',{p_id:body.id||null,p_supplier:body.supplier_id,p_name:body.name,p_kind:body.kind,p_capacity:body.capacity===''?null:Number(body.capacity),p_status:body.status});break;
  case 'capacity':result=await auth.client.rpc('marketplace_review_capacity',{p_id:body.id,p_approve:body.approve===true,p_reason:body.reason||''});break;
+ case 'translations':result=await auth.client.rpc('marketplace_revision_translations',{p_id:body.id,p_translations:body.translations});break;
  case 'revision_feedback':result=await auth.client.rpc('marketplace_revision_feedback',{p_id:body.id,p_reason:body.reason});break;
  case 'supplier_note':result=await auth.client.rpc('marketplace_supplier_note',{p_id:body.id,p_version:Number(body.version),p_note:body.note||''});break;
  case 'resolve':result=await auth.client.rpc('marketplace_resolve_request',{p_id:body.id,p_version:Number(body.version),p_reason:body.reason});break;

@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       ...quarantinedTourismImages.map((file) => ({ source: `/images/${file}`, destination: "/images/placeholders/sea-activity.svg", permanent: false })),
+      ...["/partners", "/partner", "/supplier", "/suppliers", "/list-your-tours"].map((source) => ({ source, destination: "/become-a-partner", permanent: true })),
+      ...["/ar/partners", "/ar/supplier"].map((source) => ({ source, destination: "/ar/become-a-partner", permanent: true })),
       {
         source: "/lander",
         destination: "/",

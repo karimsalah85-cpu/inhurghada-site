@@ -10,6 +10,10 @@ import { trackEvent } from "@/lib/analytics";
 import { whatsappUrl } from "@/lib/contact";
 import { localePath, localeSwitchPath, type Locale } from "@/lib/i18n";
 import { useCart } from "@/components/cart/CartProvider";
+
+// The partner sign-up is written in English and Arabic; other languages open the English page.
+const partnerLabel: Record<Locale, string> = { en: "For partners", ar: "للشركاء", de: "Für Partner", ru: "Партнёрам", pl: "Dla partnerów", zh: "合作伙伴", it: "Per i partner" };
+const partnerPath = (language: Locale) => (language === "ar" ? "/ar/become-a-partner" : "/become-a-partner");
 import { useFavourites } from "@/components/favourites/FavouritesProvider";
 import { publicInterfaceCopy } from "@/lib/public-interface-i18n";
 import { destinations } from "@/lib/destinations";
@@ -179,6 +183,11 @@ export default function Navbar() {
             {t("transfers")}
           </NavLink>
 
+          {/* Only wide screens have room; smaller ones reach it from the menu and the footer. */}
+          <NavLink href={partnerPath(language)} active={pathname.endsWith("/become-a-partner")} className="hidden 2xl:block">
+            {partnerLabel[language]}
+          </NavLink>
+
           </div>
 
 
@@ -305,6 +314,10 @@ export default function Navbar() {
 
           <MobileLink href={localePath(language, "/blog")} close={closeMenu}>
             {language === "ru" ? "Блог" : language === "ar" ? "المدونة" : language === "pl" ? "Poradnik" : language === "zh" ? "旅游指南" : "Blog"}
+          </MobileLink>
+
+          <MobileLink href={partnerPath(language)} close={closeMenu}>
+            {partnerLabel[language]}
           </MobileLink>
 
 

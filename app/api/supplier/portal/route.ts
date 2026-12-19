@@ -3,7 +3,7 @@ import {deliverMarketplaceNotifications} from '@/lib/marketplace-notifications';
 import {supplierSession} from '@/lib/supplier-data/session';
 import {marketplaceEnabled} from '@/lib/marketplace';
 import {createAdminClient} from '@/utils/supabase/admin';
-import {notifyWhenReadyForReview} from '@/lib/supplier-onboarding-mail';
+import {notifyResourceAdded,notifyTripSubmitted,notifyWhenReadyForReview} from '@/lib/supplier-onboarding-mail';
 import {supplierOrigin} from '@/lib/marketplace-security';
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
 export async function POST(request:NextRequest){
@@ -21,11 +21,13 @@ export async function POST(request:NextRequest){
  case 'remove_member':result=await session.client.rpc('supplier_remove_member',{p_supplier:body.supplier_id,p_user:body.user_id});break;
  case 'revision':result=await session.client.rpc('supplier_save_revision',{p_supplier:body.supplier_id,p_id:body.id||null,p_data:body.revision,p_submit:body.submit===true});break;
  case 'departure':result=await session.client.rpc('supplier_set_departure',{p_supplier:body.supplier_id,p_resource:body.resource_id,p_date:body.date,p_time:body.time||'00:00',p_capacity:Number(body.capacity),p_blocked:body.blocked===true});break;
+ case 'add_resource':result=await session.client.rpc('supplier_add_resource',{p_supplier:body.supplier_id,p_name:String(body.name||''),p_kind:body.kind,p_capacity:Number(body.capacity)});break;
  case 'capacity_request':result=await session.client.rpc('supplier_request_capacity',{p_supplier:body.supplier_id,p_resource:body.resource_id,p_capacity:Number(body.capacity)});break;
  default:return json({error:'Invalid action'},400);
  }
  if(result.error||!result.data)return json({error:'Could not save. Check the required fields, current request version and permissions.'},409);
  if(body.action==='reply')after(()=>deliverMarketplaceNotifications().catch(()=>console.error('Supplier delivery deferred')));
+ if(!session.support&&(body.action==='add_resource'||(body.action==='revision'&&body.submit===true)))after(async()=>{const db=createAdminClient();if(!db)return;if(body.action==='add_resource')await notifyResourceAdded(db,body.supplier_id);else await notifyTripSubmitted(db,body.supplier_id,String(result.data));});
  if(body.action==='profile'&&!session.support)after(async()=>{const db=createAdminClient();if(db)await notifyWhenReadyForReview(db,body.supplier_id);});
  return json({ok:true,id:typeof result.data==='string'?result.data:undefined});
 }
