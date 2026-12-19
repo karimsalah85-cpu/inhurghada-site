@@ -47,6 +47,15 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   // Real static assets and framework metadata routes: serve as-is, skipping the
   // redirect lookup, auth-cookie refresh and soft-404 guard below.
   if (isStaticAssetPath(pathname)) return NextResponse.next();
+  // Markdown twins for AI agents: `/tours/<slug>.md`, `/tours.md`, `/index.md`,
+  // or any of those pages requested with `Accept: text/markdown`.
+  const markdownPage = /^(?:\/(?:ar|de|ru|pl|zh))?(?:\/|\/index\.md|\/tours(?:\/[a-z0-9-]{1,100})?(?:\.md)?)$/.test(pathname)
+    || /^\/(?:ar|de|ru|pl|zh)(?:\.md)?$/.test(pathname);
+  if (markdownPage && (request.method === "GET" || request.method === "HEAD") && (pathname.endsWith(".md") || (request.headers.get("accept") || "").includes("text/markdown"))) {
+    const target = request.nextUrl.clone();
+    target.pathname = `/api/agent/markdown${pathname === "/" ? "" : pathname}`;
+    return NextResponse.rewrite(target);
+  }
   const previewAuthRoutes = new Set(["/api/admin/login", "/api/admin/logout", "/api/admin/forgot-password"]);
   if (process.env.VERCEL_ENV === "preview" && pathname.startsWith("/api/admin/") && !previewAuthRoutes.has(pathname) && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
     return NextResponse.json({ error: "Administration changes are disabled in this preview until an isolated test database is configured." }, { status: 503, headers: { "Cache-Control": "private, no-store" } });

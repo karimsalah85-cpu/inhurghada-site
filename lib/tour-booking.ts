@@ -61,3 +61,10 @@ export function minimumAgeError(tourSlug: string) {
   const age = tourMinimumAge(tourSlug);
   return isQuadTour(tourSlug) ? "Every quad-tour participant must be at least 9 years old." : `Every rider must be at least ${age} years old.`;
 }
+
+// Free-cancellation window shown beside the price. Site terms: 48 hours,
+// except tours whose own notes promise a shorter window.
+const FREE_CANCELLATION_HOURS: Record<string, number> = { "horse-riding-el-gouna": 24 };
+export function freeCancellationHours(tourSlug: string) {
+  return FREE_CANCELLATION_HOURS[tourSlug] ?? 48;
+}

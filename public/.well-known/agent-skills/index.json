@@ -1,0 +1,8 @@
+{
+  "name": "Daily Red Sea",
+  "url": "https://dailyredsea.com/",
+  "skills": [
+    { "name": "find-red-sea-tours", "description": "Find and compare Red Sea tours with prices, schedules and inclusions.", "url": "https://dailyredsea.com/.well-known/agent-skills/find-red-sea-tours/SKILL.md" },
+    { "name": "book-on-daily-red-sea", "description": "Send a person to the right tour booking page; agents never book or pay for them.", "url": "https://dailyredsea.com/.well-known/agent-skills/book-on-daily-red-sea/SKILL.md" }
+  ]
+}

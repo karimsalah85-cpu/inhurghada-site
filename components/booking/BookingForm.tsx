@@ -21,6 +21,7 @@ import {
   Hotel,
   MessageCircle,
   ShoppingCart,
+  RotateCcw,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -34,7 +35,7 @@ import { useCart } from "@/components/cart/CartProvider";
 import type { BoatOption, BookingExtra } from "@/data/speedboat-booking";
 import { excursionTransferAreas, excursionTransferQuote, marinaTransferAreas, offersExcursionTransfer, transferCopy, type ExcursionTransferTrip } from "@/lib/tour-transfer";
 import type { DestinationSlug } from "@/lib/destinations";
-import { isOperatingDate, isQuadTour, nextDepartures, nextOperatingDate, tourMinimumAge, type FulfillmentType } from "@/lib/tour-booking";
+import { freeCancellationHours, isOperatingDate, isQuadTour, nextDepartures, nextOperatingDate, tourMinimumAge, type FulfillmentType } from "@/lib/tour-booking";
 import BookableDatePicker from "@/components/booking/BookableDatePicker";
 import NextDateCards from "@/components/booking/NextDateCards";
 import PhoneNumberInput from "@/components/booking/PhoneNumberInput";
@@ -76,6 +77,20 @@ function BookingSteps({ current, language, onStepSelect }: { current: 1 | 2 | 3;
       })}
     </ol>
   );
+}
+
+function freeCancellationText(language: Language, hours: number) {
+  // Russian and Polish use the "few" form for 2–4 (except 12–14): 24 часа / 48 часов.
+  const few = hours % 10 >= 2 && hours % 10 <= 4 && (hours % 100 < 12 || hours % 100 > 14);
+  const text: Record<Language, string> = {
+    en: `Free cancellation up to ${hours} hours before`,
+    ar: `إلغاء مجاني حتى ${hours} ساعة قبل الموعد`,
+    de: `Kostenlose Stornierung bis ${hours} Stunden vorher`,
+    ru: `Бесплатная отмена за ${hours} ${few ? "часа" : "часов"} до начала`,
+    pl: `Bezpłatne anulowanie do ${hours} ${few ? "godziny" : "godzin"} przed`,
+    zh: `出发前 ${hours} 小时可免费取消`,
+  };
+  return text[language] ?? text.en;
 }
 
 type ParticipantPricing = { adults: number; youth?: number; infants?: number };
@@ -403,7 +418,7 @@ export default function BookingForm({ tourName, tourSlug, destinationSlug = "hur
   return (
     <div className="rounded-3xl border border-line bg-white p-5 shadow-xl sm:p-7">
       <BookingSteps current={step === "select" ? 1 : 2} language={language} onStepSelect={() => setStep("select")} />
-      <div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-muted">{tr("From", "Ab", "От")} {originalPrice && Number(originalPrice) > adultPrice ? <span className="mr-2 text-sm text-muted line-through">{formatPrice(originalPrice, currency)}</span> : null}<span className="text-2xl font-black text-ink">{formatPrice(String(adultPrice), currency)}</span> / {priceUnit || tr("person", "Person", "человека")}</p><p className="mt-1 text-sm font-medium text-emerald-700">{meetingPointProduct ? (ar ? "سعر واضح · نقطة التجمع موضحة قبل الحجز" : "Clear local price · meeting point shown before booking") : tr("Clear local price · pickup confirmed after booking", "Klarer lokaler Preis · Abholung nach Buchung bestätigt", "Понятная местная цена · трансфер подтверждается после бронирования")}</p></div><ShieldCheck className="text-emerald-600" /></div>
+      <div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-muted">{tr("From", "Ab", "От")} {originalPrice && Number(originalPrice) > adultPrice ? <span className="mr-2 text-sm text-muted line-through">{formatPrice(originalPrice, currency)}</span> : null}<span className="text-2xl font-black text-ink">{formatPrice(String(adultPrice), currency)}</span> / {priceUnit || tr("person", "Person", "человека")}</p><p className="mt-1 text-sm font-medium text-emerald-700">{meetingPointProduct ? (ar ? "سعر واضح · نقطة التجمع موضحة قبل الحجز" : "Clear local price · meeting point shown before booking") : tr("Clear local price · pickup confirmed after booking", "Klarer lokaler Preis · Abholung nach Buchung bestätigt", "Понятная местная цена · трансфер подтверждается после бронирования")}</p><Link href={`${localePath(language, "/terms-conditions")}#cancellations`} className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-ink underline-offset-4 hover:underline"><RotateCcw size={14} className="text-emerald-600" aria-hidden="true" />{freeCancellationText(language, freeCancellationHours(tourSlug))}</Link></div><ShieldCheck className="text-emerald-600" /></div>
       {step === "select" ? <>
         <div className="mt-6 space-y-4">
           <NextDateCards dates={upcomingDepartures} value={date} tourSlug={tourSlug} language={language} onSelect={(selectedDate) => { setDate(selectedDate); trackEvent("date_selected", { item_id: tourSlug, date: selectedDate, source: "next_available" }); }}/>

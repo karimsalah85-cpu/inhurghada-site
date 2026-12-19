@@ -22,11 +22,18 @@
 - [Google reviews](https://maps.app.goo.gl/n2DrWyR8eAAvP6d17): Daily Red Sea's Google Business Profile with guest reviews.
 - [FAQ](https://dailyredsea.com/faq): Booking, payment, pickup, cancellation, passport, and traveler questions.
 
+## For AI agents
+
+- [All tours as markdown](https://dailyredsea.com/tours.md): every bookable tour with its starting price and duration.
+- Any tour page as markdown: add `.md` to its address (e.g. https://dailyredsea.com/tours/full-day-snorkeling.md), or request it with `Accept: text/markdown`. Other languages: /ar/, /de/, /ru/, /pl/, /zh/.
+- [Find tours skill](https://dailyredsea.com/.well-known/agent-skills/find-red-sea-tours/SKILL.md) and [booking skill](https://dailyredsea.com/.well-known/agent-skills/book-on-daily-red-sea/SKILL.md): send people to the tour page to book; agents never pay or enter personal details for them.
+
 ## Booking information
 
 - Most experiences can be reserved online and paid in cash on arrival unless the specific page states otherwise.
 - Tour pages show the starting price, duration, location, inclusions, exclusions, practical notes, and booking requirements.
 - Exact pickup times and hotel details are confirmed by WhatsApp after a request or booking.
+- Free cancellation up to 48 hours before most trips (each tour page states its own window).
 - Weather, sea conditions, supplier availability, age rules, medical requirements, and pickup zones can affect the final itinerary.
 
 ## Policies
