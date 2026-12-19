@@ -12,6 +12,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export default function AdminGiftVouchers() {
   const [rows, setRows] = useState<Row[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [filter, setFilter] = useState<GiftStatus | "all">("all");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -19,7 +20,9 @@ export default function AdminGiftVouchers() {
   const [issuing, setIssuing] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const response = await fetch("/api/admin/gift-vouchers", { cache: "no-store" });
+    const response = await fetch("/api/admin/gift-vouchers", { cache: "no-store" }).catch(() => null);
+    setLoaded(true);
+    if (!response) return setError("Could not load gift vouchers. Check your connection and reload.");
     const data = await response.json().catch(() => ({}));
     if (!response.ok) return setError(data.error || "Could not load gift vouchers.");
     setRows(data.vouchers || []);
@@ -66,9 +69,9 @@ export default function AdminGiftVouchers() {
 
   return <section className="space-y-5">
     <div className="grid gap-3 sm:grid-cols-3">
-      <div className="rounded-2xl bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Waiting for payment</p><p className="mt-1 text-2xl font-black">{rows.filter((row) => row.status === "requested").length}</p></div>
-      <div className="rounded-2xl bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Unused gift vouchers</p><p className="mt-1 text-2xl font-black">{unused}</p><p className="text-xs text-slate-500">Paid, not yet used: trips still owed.</p></div>
-      <div className="rounded-2xl bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Used</p><p className="mt-1 text-2xl font-black">{rows.filter((row) => row.status === "redeemed").length}</p></div>
+      <div className="rounded-2xl bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Waiting for payment</p><p className="mt-1 text-2xl font-black">{loaded ? rows.filter((row) => row.status === "requested").length : "…"}</p></div>
+      <div className="rounded-2xl bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Unused gift vouchers</p><p className="mt-1 text-2xl font-black">{loaded ? unused : "…"}</p><p className="text-xs text-slate-500">Paid, not yet used: trips still owed.</p></div>
+      <div className="rounded-2xl bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Used</p><p className="mt-1 text-2xl font-black">{loaded ? rows.filter((row) => row.status === "redeemed").length : "…"}</p></div>
     </div>
     {error ? <p role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-800">{error}</p> : null}
     {notice ? <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-800">{notice}</p> : null}
@@ -100,7 +103,8 @@ export default function AdminGiftVouchers() {
           <button disabled={busy === row.id} className="rounded-xl bg-cyan-700 px-5 py-2.5 font-bold text-white disabled:opacity-50 sm:col-span-3">{busy === row.id ? "Issuing…" : "Issue gift voucher"}</button>
         </form> : null}
       </article>)}
-      {!visible.length ? <p className="rounded-2xl bg-white p-6 text-sm text-slate-500 shadow-sm">No gift vouchers here yet.</p> : null}
+      {!loaded ? <p role="status" className="rounded-2xl bg-white p-6 text-sm text-slate-500 shadow-sm">Loading gift vouchers…</p>
+        : !visible.length ? <p className="rounded-2xl bg-white p-6 text-sm text-slate-500 shadow-sm">No gift vouchers here yet.</p> : null}
     </div>
   </section>;
 }
