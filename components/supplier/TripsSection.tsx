@@ -6,7 +6,9 @@ const field='mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px
 const button='min-h-11 rounded-lg bg-teal-800 px-4 py-3 text-white disabled:opacity-50';
 const locales=['en','ar','de','ru','pl','zh','it'] as const;
 /** Common pickup areas; suppliers can add any other area as free text. */
-const pickupAreas:[string,string][]=[['Hurghada','الغردقة'],['El Gouna','الجونة'],['Sahl Hasheesh','سهل حشيش'],['Makadi Bay','مكادي'],['Soma Bay','سوما باي'],['Safaga','سفاجا'],['El Quseir','القصير'],['Marsa Alam','مرسى علم']];
+const egyptAreas:[string,string][]=[['Hurghada','الغردقة'],['El Gouna','الجونة'],['Sahl Hasheesh','سهل حشيش'],['Makadi Bay','مكادي'],['Soma Bay','سوما باي'],['Safaga','سفاجا'],['El Quseir','القصير'],['Marsa Alam','مرسى علم']];
+const jeddahAreas:[string,string][]=[['Jeddah','جدة'],['Obhur','أبحر'],['Jeddah Corniche','كورنيش جدة'],['King Abdullah Economic City','مدينة الملك عبدالله الاقتصادية']];
+const areasFor=(destination?:string)=>/jedd|جد|saudi|السعود/i.test(destination||'')?jeddahAreas:egyptAreas;
 type Revision=AccountData['revisions'][number];
 type Props={hidden:boolean;data:AccountData;editId:string|null;setEditId:(id:string|null)=>void;busy:boolean;run:(task:()=>Promise<void>)=>Promise<void>;post:(action:string,payload:Record<string,unknown>)=>Promise<{id?:string}>;text:(en:string,ar:string)=>string;arabic:boolean;supplierId:string;csrf:string;status:(value:string)=>string;goToBoats:()=>void};
 
@@ -20,6 +22,7 @@ const titleOf=(r:Revision)=>r.translations.en?.title||r.translations.ar?.title||
 export default function TripsSection({hidden,data,editId,setEditId,busy,run,post,text,arabic,supplierId,csrf,status,goToBoats}:Props){
  const edit=data.revisions.find(r=>r.id===editId);
  const writing=arabic?'ar':'en';
+ const pickupAreas=areasFor(data.account.destination);
  const knownAreas=new Set(pickupAreas.map(([en])=>en));
  const otherAreas=(edit?.pickup_zones||[]).filter(zone=>!knownAreas.has(zone)).join(', ');
  const translation=(locale:string)=>edit?.translations[locale];
@@ -61,7 +64,7 @@ export default function TripsSection({hidden,data,editId,setEditId,busy,run,post
   <div className="rounded-lg bg-slate-50 p-3"><p className="font-semibold">{text('Your price','سعرك')}</p><p className="text-sm">{text('Enter what you want to receive for each guest. Our team sets the price guests see on the website.','أدخل المبلغ الذي تريد الحصول عليه عن كل ضيف. يحدد فريقنا السعر الذي يراه الضيف على الموقع.')}</p>
    <label className="block">{text('You receive per adult','تحصل عليه عن كل بالغ')}<input name="net_adult" defaultValue={edit?.net_adult} type="number" min="0" step="0.01" required inputMode="decimal" className={field}/></label>
    <label className="block">{text('You receive per child','تحصل عليه عن كل طفل')}<input name="net_child" defaultValue={edit?.net_child} type="number" min="0" step="0.01" required inputMode="decimal" className={field}/></label>
-   <label className="block">{text('Currency','العملة')}<select name="currency" defaultValue={edit?.currency||'EGP'} className={field}>{['EGP','EUR','USD','SAR','GBP'].map(c=><option key={c}>{c}</option>)}</select></label></div>
+   <label className="block">{text('Currency','العملة')}<select name="currency" defaultValue={edit?.currency||(pickupAreas===jeddahAreas?'SAR':'EGP')} className={field}>{['EGP','EUR','USD','SAR','GBP'].map(c=><option key={c}>{c}</option>)}</select></label></div>
   <fieldset><legend>{text('Days this trip runs','أيام تشغيل الرحلة')}</legend><div className="grid grid-cols-2 gap-x-4">{['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map((day,index)=><label className="flex min-h-11 items-center gap-3" key={day}><input type="checkbox" name="weekdays" value={index} defaultChecked={edit?edit.weekdays.includes(index):true} className="h-5 w-5"/>{text(day,['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][index])}</label>)}</div></fieldset>
   <label className="block">{text('Photos (JPG or PNG, up to 10 MB each)','الصور (JPG أو PNG، حتى 10 ميجابايت لكل صورة)')}<input type="file" name="photos" multiple accept="image/jpeg,image/png" className={field}/></label>
   <div className="flex flex-wrap gap-3"><button disabled={busy} name="intent" value="submit" className={button}>{text('Send for review','إرسال للمراجعة')}</button><button disabled={busy} name="intent" value="draft" className="min-h-11 rounded-lg border px-4 py-3 disabled:opacity-50">{text('Save as draft','حفظ كمسودة')}</button>{edit&&<button type="button" className="min-h-11 underline" onClick={()=>setEditId(null)}>{text('Cancel','إلغاء')}</button>}</div>

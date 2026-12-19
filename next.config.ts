@@ -30,6 +30,8 @@ const nextConfig: NextConfig = {
       ...quarantinedTourismImages.map((file) => ({ source: `/images/${file}`, destination: "/images/placeholders/sea-activity.svg", permanent: false })),
       ...["/partners", "/partner", "/supplier", "/suppliers", "/list-your-tours"].map((source) => ({ source, destination: "/become-a-partner", permanent: true })),
       ...["/ar/partners", "/ar/supplier"].map((source) => ({ source, destination: "/ar/become-a-partner", permanent: true })),
+      // The partner sign-up exists in English and Arabic only; other languages open the English page.
+      ...["de", "ru", "pl", "zh", "it"].map((locale) => ({ source: `/${locale}/become-a-partner`, destination: "/become-a-partner", permanent: true })),
       {
         source: "/lander",
         destination: "/",
